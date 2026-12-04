@@ -1,9 +1,13 @@
-export function dataEntries(value: unknown, context: string): [string, unknown][] {
+import { declarationKinds } from "./declaration.ts";
+import type { DeclarationKind } from "./declaration.ts";
+
+export function dataEntries(value: unknown, context: string, declaration?: DeclarationKind): [string, unknown][] {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new TypeError(`${context} must be a plain object`);
   }
   const prototype: unknown = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
+  if (prototype !== Object.prototype && prototype !== null &&
+      (declaration === undefined || declarationKinds.get(value) !== declaration)) {
     throw new TypeError(`${context} must be a plain object`);
   }
   return Reflect.ownKeys(value).map((key) => {

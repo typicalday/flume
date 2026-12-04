@@ -46,55 +46,74 @@ npm install --save-dev typescript@5.9.3
 
 The private package provides `@typicalday/owenflow` for workflow compilation and execution, `@typicalday/owenflow/artifact` for artifact declarations, `@typicalday/owenflow/step-api` for step authoring types, and `@typicalday/owenflow/verification` for verification planning. Hono is an example development dependency. From the Owenflow checkout, `npm run check:package` packs and tests the public JavaScript modules and TypeScript declarations in a separate project.
 
-Create the following files in the temporary application. The owner keeps the contract and graph under review and delegates changes to the existing handler file. The handler consumes its typed input and returns its output without changing shared state.
+Create the following files in the temporary application. The owner declares the original and revised quote roles with one payload type and schema, then composes a step instance from the contract and its separately authored handler. The handler consumes its typed input and returns its output without changing shared state.
 
 `contracts.mts`
 
 ```typescript
-import { defineArtifact } from '@typicalday/owenflow/artifact';
+import { ArtifactDefinition } from '@typicalday/owenflow/artifact';
 import type { Step } from '@typicalday/owenflow/step-api';
 
-const text = defineArtifact<string>('text', { type: 'string' });
-const length = defineArtifact<number>('length', { type: 'integer', minimum: 0 });
+type Quote = { text: string };
+const quoteSchema = {
+  type: 'object',
+  properties: { text: { type: 'string', minLength: 1 } },
+  required: ['text'],
+  additionalProperties: false,
+} as const;
 
-export const countStep = { id: 'count', inputs: { text }, outputs: { length } };
-export type CountHandler = Step<typeof countStep.inputs, typeof countStep.outputs>['run'];
+class OriginalQuote extends ArtifactDefinition<Quote> {
+  constructor() { super('quote.original', quoteSchema); }
+}
+
+class RevisedQuote extends ArtifactDefinition<Quote> {
+  constructor() { super('quote.revised', quoteSchema); }
+}
+
+const original = new OriginalQuote();
+const revised = new RevisedQuote();
+export const reviseStep = { id: 'revise', inputs: { original }, outputs: { revised } };
+export type ReviseHandler = Step<typeof reviseStep.inputs, typeof reviseStep.outputs>['run'];
 ```
 
-`count.mts`
+`revise.mts`
 
 ```typescript
-import type { CountHandler } from './contracts.mjs';
+import type { ReviseHandler } from './contracts.mjs';
 
-export const count: CountHandler = ({ inputs }) => ({ length: inputs.text.length });
+export const revise: ReviseHandler = ({ inputs }) => ({
+  revised: { text: inputs.original.text.trim() },
+});
 ```
 
 `main.mts`
 
 ```typescript
-import { compileWorkflow, defineStep, runWorkflow } from '@typicalday/owenflow';
+import { compileWorkflow, runWorkflow, StepDefinition } from '@typicalday/owenflow';
 import { planVerification } from '@typicalday/owenflow/verification';
 import type { VerificationSuite } from '@typicalday/owenflow/verification';
-import { countStep } from './contracts.mjs';
-import { count } from './count.mjs';
+import { reviseStep } from './contracts.mjs';
+import { revise } from './revise.mjs';
 
-const compile = (run: typeof count) => compileWorkflow({
-  inputs: countStep.inputs,
-  steps: [defineStep({ ...countStep, run })],
-  outputs: countStep.outputs,
+const compile = (run: typeof revise) => compileWorkflow({
+  inputs: reviseStep.inputs,
+  steps: [new StepDefinition({ ...reviseStep, run })],
+  outputs: reviseStep.outputs,
 });
-const workflow = compile(count);
-const { runId, outputs, trace } = await runWorkflow(workflow, { inputs: { text: 'Owenflow' } });
+const workflow = compile(revise);
+const { runId, outputs, trace } = await runWorkflow(workflow, {
+  inputs: { original: { text: '  Owenflow  ' } },
+});
 console.log(JSON.stringify({ runId, outputs, trace }, null, 2));
 
 const suites: readonly VerificationSuite[] = [
-  { id: 'count-step', subjects: [{ kind: 'step', step: 'count' }] },
-  { id: 'text-schema', subjects: [{ kind: 'contract', artifact: 'text' }] },
+  { id: 'revise-step', subjects: [{ kind: 'step', step: 'revise' }] },
+  { id: 'quote-schema', subjects: [{ kind: 'contract', artifact: 'quote.original' }] },
 ];
 
-const priorWorkflow = compile(({ inputs }) => ({ length: inputs.text.split('').length }));
+const priorWorkflow = compile(({ inputs }) => ({ revised: { text: inputs.original.text } }));
 const baseline = { workflow: priorWorkflow, suites };
-const changes = [{ kind: 'implementation', step: 'count' }] as const;
+const changes = [{ kind: 'implementation', step: 'revise' }] as const;
 const plan = planVerification(workflow, suites, { baseline, complete: true, changes });
 const fallback = planVerification(workflow, suites, { baseline, complete: false, changes });
 console.log(plan.mode, plan.selected.map(({ id }) => id), plan.deferred);
@@ -106,7 +125,9 @@ npx tsc --module NodeNext --target ES2023 --strict --outDir dist main.mts
 node dist/main.mjs
 ```
 
-The workflow returns `{ length: 8 }`. The planner selects `count-step` for the classified handler change and defers `text-schema`. The incomplete change manifest selects both suites. Registered suites can make claims about a step, an input binding, a contract, an artifact instance, or an integration with upstream dependencies. A new instance can require evidence about that instance without changing its contract. The planner reports selections and reasons for a test runner to act on. Supply the approved baseline graph and suite inventory. The planner detects schema changes between graphs. It falls back to all registered suites when the baseline, classification, or relevant implementation or contract coverage is missing, or when graph wiring or suite declarations change.
+The workflow returns `{ revised: { text: 'Owenflow' } }`. Its trace identifies both roles by their declared names. Declaration instances and their own schema or port containers are frozen. Named subclasses can set their role name or step options through the base constructor. Keep invocation state in the delegated handler and its JSON payloads. Plain declarations and the `defineArtifact` and `defineStep` factories also work.
+
+The planner selects `revise-step` for the classified handler change and defers `quote-schema`. The incomplete change manifest selects both suites. Registered suites can make claims about a step, an input binding, a contract, an artifact instance, or an integration with upstream dependencies. A new instance can require evidence about that instance without changing its contract. The planner reports selections and reasons for a test runner to act on. Supply the approved baseline graph and suite inventory. The planner detects schema changes between graphs. It falls back to all registered suites when the baseline, classification, or relevant implementation or contract coverage is missing, or when graph wiring or suite declarations change.
 
 ## Selective verification walkthrough
 

@@ -1,3 +1,6 @@
+import { declarationKinds } from "./declaration.ts";
+import { snapshotJson } from "./json.ts";
+
 export type JsonValue = null | boolean | number | string | readonly JsonValue[] | {
   readonly [key: string]: JsonValue;
 };
@@ -9,6 +12,19 @@ export interface Artifact<T> {
   readonly name: string;
   readonly schema: JsonSchema;
   readonly [payload]?: T;
+}
+
+export class ArtifactDefinition<T> implements Artifact<T> {
+  declare readonly [payload]?: T;
+  readonly name: string;
+  readonly schema: JsonSchema;
+
+  constructor(name: string, schema: JsonSchema) {
+    this.name = name;
+    this.schema = snapshotJson(schema, "artifact schema") as JsonSchema;
+    Object.freeze(this);
+    declarationKinds.set(this, "artifact");
+  }
 }
 
 export function defineArtifact<T>(name: string, schema: JsonSchema): Artifact<T> {

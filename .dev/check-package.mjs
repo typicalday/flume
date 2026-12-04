@@ -44,32 +44,43 @@ try {
 
   writeFileSync(join(scratch, 'consumer.mts'), `
 import { compileWorkflow, describeWorkflow, runWorkflow } from "@typicalday/owenflow";
-import { defineArtifact } from "@typicalday/owenflow/artifact";
-import { defineStep } from "@typicalday/owenflow/step-api";
+import { ArtifactDefinition } from "@typicalday/owenflow/artifact";
+import { StepDefinition } from "@typicalday/owenflow/step-api";
 import { planVerification } from "@typicalday/owenflow/verification";
 import type { VerificationSuite } from "@typicalday/owenflow/verification";
 
-const input = defineArtifact<string>("input", { type: "string" });
-const length = defineArtifact<number>("length", { type: "integer", minimum: 0 });
-const step = defineStep({
-  id: "count",
-  inputs: { input },
-  outputs: { length },
-  run: ({ inputs }) => ({ length: inputs.input.length }),
+const quoteSchema = {
+  type: "object", properties: { text: { type: "string" } }, required: ["text"],
+} as const;
+class OriginalQuote extends ArtifactDefinition<{ text: string }> {
+  constructor() { super("quote.original", quoteSchema); }
+}
+class RevisedQuote extends ArtifactDefinition<{ text: string }> {
+  constructor() { super("quote.revised", quoteSchema); }
+}
+const original = new OriginalQuote();
+const revised = new RevisedQuote();
+const step = new StepDefinition({
+  id: "revise",
+  inputs: { original },
+  outputs: { revised },
+  run: ({ inputs }) => ({ revised: { text: inputs.original.text.trim() } }),
 });
-const workflow = compileWorkflow({ inputs: { input }, outputs: { length }, steps: [step] });
-const result = await runWorkflow(workflow, { inputs: { input: "Owenflow" } });
-const count: number = result.outputs.length;
-const suites: readonly VerificationSuite[] = [{ id: "count-contract", subjects: [{ kind: "step", step: "count" }] }];
+const workflow = compileWorkflow({ inputs: { original }, outputs: { revised }, steps: [step] });
+const result = await runWorkflow(workflow, { inputs: { original: { text: "  Owenflow  " } } });
+const text: string = result.outputs.revised.text;
+const suites: readonly VerificationSuite[] = [{ id: "revise-step", subjects: [{ kind: "step", step: "revise" }] }];
 const plan = planVerification(workflow, suites, {
-  baseline: { workflow, suites }, complete: true, changes: [{ kind: "implementation", step: "count" }],
+  baseline: { workflow, suites }, complete: true, changes: [{ kind: "implementation", step: "revise" }],
 });
-if (count !== 8 || describeWorkflow(workflow).steps.length !== 1 ||
+if (text !== "Owenflow" || describeWorkflow(workflow).steps.length !== 1 ||
+    result.trace[0]?.inputs[0]?.artifactName !== "quote.original" ||
+    result.trace[1]?.outputs[0]?.artifactName !== "quote.revised" ||
     result.trace[1]?.outputs[0]?.source.kind !== "step" || plan.mode !== "selective" ||
-    plan.selected[0]?.id !== "count-contract") {
+    plan.selected[0]?.id !== "revise-step") {
   throw new Error("Unexpected output from isolated Owenflow consumer");
 }
-console.log(JSON.stringify({ count, status: result.trace[1]?.status, selected: plan.selected[0]?.id }));
+console.log(JSON.stringify({ text, status: result.trace[1]?.status, selected: plan.selected[0]?.id }));
 `);
   const tsc = join(root, 'node_modules/typescript/bin/tsc');
   run(tsc, ['--module', 'NodeNext', '--target', 'ES2023', '--strict', '--outDir', 'dist', 'consumer.mts'], scratch, 'inherit');
