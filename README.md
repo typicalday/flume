@@ -106,6 +106,18 @@ node dist/main.mjs
 
 The workflow returns `{ length: 5 }`. The planner selects `count-step` for the classified handler change and defers `text-schema`. The incomplete change manifest selects both suites. Registered suites can make claims about a step, an input binding, a contract, an artifact instance, or an integration with upstream dependencies. A new instance can require evidence about that instance without changing its contract. The planner reports selections and reasons for a test runner to act on. Supply the approved baseline graph and suite inventory. The planner detects schema changes between graphs. It falls back to all registered suites when the baseline, classification, or relevant implementation or contract coverage is missing, or when graph wiring or suite declarations change.
 
+## Selective verification walkthrough
+
+Run the [image dimension example](examples/verification/workflow.ts) from this checkout after `npm ci`:
+
+```sh
+node --experimental-strip-types examples/verification/run.ts
+```
+
+The example calculates resize dimensions and orientation using JSON metadata. It does not read or modify image pixels. Lowering the maximum edge from 640 to 320 selects the resize check and the preview binding check. The preview uses the resulting dimensions and orientation. The receipt depends only on the upload ID, so the walkthrough defers its check and CI still runs it. The runner prints the reasons and executes the selected checks with Node’s test runner.
+
+A second run swaps the width and height of a portrait while keeping the same schema. The resulting landscape plan passes schema validation. The resize step’s own test catches the rotation.
+
 ## Run traces and artifact validation
 
 Each run gets an opaque ID. Trace events include the step ID, status, elapsed time relative to run start, wait time, and duration when the step started and ended. Artifact references identify seeded input or the step that produced it. They carry a run-local occurrence ID and version 1 for this single-attempt runtime. The occurrence ID stays the same when a downstream step reads that output. Only succeeded steps list committed outputs.
