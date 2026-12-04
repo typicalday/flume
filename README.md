@@ -2,6 +2,8 @@
 
 Owenflow is a TypeScript framework for code-first backend workflows. The application owner declares a graph of typed JSON artifacts and steps. Owenflow validates the graph before execution, schedules independent work as soon as its inputs are ready, and records a trace for each invocation.
 
+The execution model describes graph compilation, artifact readiness, and the lifetime of a run. [Execution model](docs/execution-model.md)
+
 ## Run the checkout
 
 Use Node.js 22.13 or later. From this checkout, install the locked dependencies and run the message-normalization example.
