@@ -1,6 +1,6 @@
 {
   "name": "@typicalday/owenflow",
-  "version": "0.1.0",
+  "version": "0.1.0-rc.1",
   "private": true,
   "license": "Apache-2.0",
   "homepage": "https://github.com/typicalday/owenflow#readme",
@@ -22,6 +22,7 @@
     "check": "npm run typecheck && npm run check:boundaries && npm test && npm run build",
     "check:boundaries": "node .dev/check-step-boundaries.mjs && node --test .dev/step-boundaries.test.mjs",
     "example": "node --disable-warning=ExperimentalWarning --experimental-strip-types examples/normalize-message/cli.ts",
+    "bench:request": "node --disable-warning=ExperimentalWarning --experimental-strip-types .dev/bench-request.mjs",
     "prepack": "npm run build",
     "check:package": "node .dev/check-package.mjs"
   },

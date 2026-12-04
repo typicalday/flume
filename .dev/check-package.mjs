@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +17,7 @@ function run(script, args, cwd, stdio = ['ignore', 'pipe', 'inherit']) {
 
 try {
   const [packed] = JSON.parse(run(npm, ['pack', '--json', '--pack-destination', scratch], root));
+  const tarball = join(scratch, packed.filename);
   const files = new Set(packed.files.map(({ path }) => path));
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.equal(packed.name, '@typicalday/owenflow');
@@ -35,7 +37,7 @@ try {
   writeFileSync(join(scratch, 'package.json'), JSON.stringify({ name: 'owenflow-package-check', private: true }));
   run(npm, [
     'install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock',
-    join(scratch, packed.filename),
+    tarball,
   ], scratch);
   const installed = JSON.parse(run(npm, ['ls', '--omit=dev', '--all', '--json'], scratch));
   assert.deepEqual(Object.keys(installed.dependencies), [pkg.name]);
@@ -86,6 +88,7 @@ console.log(JSON.stringify({ text, status: result.trace[1]?.status, selected: pl
   run(tsc, ['--module', 'NodeNext', '--target', 'ES2023', '--strict', '--outDir', 'dist', 'consumer.mts'], scratch, 'inherit');
   run(join(scratch, 'dist/consumer.mjs'), [], scratch, 'inherit');
   console.log(`Verified ${packed.name}@${packed.version} in an isolated project (${packed.entryCount} files, ${packed.size} packed bytes).`);
+  console.log(`SHA-256 ${createHash('sha256').update(readFileSync(tarball)).digest('hex')}  ${packed.filename}`);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
