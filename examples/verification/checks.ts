@@ -12,20 +12,22 @@ interface RegisteredCheck extends VerificationSuite {
 
 export const portraitUpload = { sourceImage: { width: 600, height: 1200 }, uploadId: 'upload-42' };
 
+async function verifyResizeOrientation(workflow: ImageWorkflow): Promise<void> {
+  const { outputs } = await runWorkflow(workflow, { inputs: portraitUpload });
+  assert.deepEqual(outputs.resizePlan, { width: 160, height: 320, orientation: 'portrait' },
+    'Resize must preserve portrait orientation and aspect ratio');
+  const almostSquare = await runWorkflow(workflow, {
+    inputs: { ...portraitUpload, sourceImage: { width: 1001, height: 1000 } },
+  });
+  assert.deepEqual(almostSquare.outputs.resizePlan, { width: 320, height: 319, orientation: 'landscape' },
+    'Rounding must preserve the orientation of a nearly square source');
+}
+
 export const checks: readonly RegisteredCheck[] = [
   {
     id: 'resize-orientation',
     subjects: [{ kind: 'step', step: 'resize' }],
-    async run(workflow) {
-      const { outputs } = await runWorkflow(workflow, { inputs: portraitUpload });
-      assert.deepEqual(outputs.resizePlan, { width: 160, height: 320, orientation: 'portrait' },
-        'Resize must preserve portrait orientation and aspect ratio');
-      const almostSquare = await runWorkflow(workflow, {
-        inputs: { ...portraitUpload, sourceImage: { width: 1001, height: 1000 } },
-      });
-      assert.deepEqual(almostSquare.outputs.resizePlan, { width: 320, height: 319, orientation: 'landscape' },
-        'Rounding must preserve the orientation of a nearly square source');
-    },
+    run: verifyResizeOrientation,
   },
   {
     id: 'preview-binding',

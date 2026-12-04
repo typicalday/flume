@@ -42,30 +42,29 @@ export function buildImageWorkflow(maxEdge: number, fit: PlanDimensions = fitWit
     additionalProperties: false,
   });
 
+  const resize = defineStep({
+    id: 'resize',
+    inputs: { image: sourceImage },
+    outputs: { plan: resizePlan },
+    run: ({ inputs }) => ({ plan: fit(inputs.image, maxEdge) }),
+  });
+  const describePreview = defineStep({
+    id: 'describe-preview',
+    inputs: { resize: resizePlan },
+    outputs: { description: preview },
+    run: ({ inputs }) => ({
+      description: `${inputs.resize.orientation} preview (${inputs.resize.width} × ${inputs.resize.height})`,
+    }),
+  });
+  const issueReceipt = defineStep({
+    id: 'issue-receipt',
+    inputs: { uploadId },
+    outputs: { receipt },
+    run: ({ inputs }) => ({ receipt: `accepted:${inputs.uploadId}` }),
+  });
   return compileWorkflow({
     inputs: { sourceImage, uploadId },
-    steps: [
-      defineStep({
-        id: 'resize',
-        inputs: { image: sourceImage },
-        outputs: { plan: resizePlan },
-        run: ({ inputs }) => ({ plan: fit(inputs.image, maxEdge) }),
-      }),
-      defineStep({
-        id: 'describe-preview',
-        inputs: { resize: resizePlan },
-        outputs: { description: preview },
-        run: ({ inputs }) => ({
-          description: `${inputs.resize.orientation} preview (${inputs.resize.width} × ${inputs.resize.height})`,
-        }),
-      }),
-      defineStep({
-        id: 'issue-receipt',
-        inputs: { uploadId },
-        outputs: { receipt },
-        run: ({ inputs }) => ({ receipt: `accepted:${inputs.uploadId}` }),
-      }),
-    ],
+    steps: [resize, describePreview, issueReceipt],
     outputs: { resizePlan, preview, receipt },
   });
 }
