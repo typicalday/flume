@@ -91,6 +91,7 @@ export const revise: ReviseHandler = ({ inputs }) => ({ revised: { text: inputs.
   writeFileSync(join(app, '.owenflow-policy.json'), JSON.stringify({ steps: [{ path: stepPath, contract: 'contract.ts' }] }));
   writeFileSync(join(app, 'consumer.mts'), `
 import { compileWorkflow, describeWorkflow, runWorkflow } from "@typicalday/owenflow";
+import type { TraceEvent } from "@typicalday/owenflow";
 import { StepDefinition } from "@typicalday/owenflow/step-api";
 import { planVerification } from "@typicalday/owenflow/verification";
 import type { VerificationSuite } from "@typicalday/owenflow/verification";
@@ -104,13 +105,18 @@ const step = new StepDefinition({
   run: revise,
 });
 const workflow = compileWorkflow({ inputs: { original }, outputs: { revised }, steps: [step] });
-const result = await runWorkflow(workflow, { inputs: { original: { text: "  Owenflow  " } } });
+const events: TraceEvent[] = [];
+const result = await runWorkflow(workflow, {
+  inputs: { original: { text: "  Owenflow  " } },
+  onTrace(event) { events.push(event); },
+});
 const text: string = result.outputs.revised.text;
 const suites: readonly VerificationSuite[] = [{ id: "revise-step", subjects: [{ kind: "step", step: "revise" }] }];
 const plan = planVerification(workflow, suites, {
   baseline: { workflow, suites }, complete: true, changes: [{ kind: "implementation", step: "revise" }],
 });
 if (text !== "Owenflow" || describeWorkflow(workflow).steps.length !== 1 ||
+    events.length !== 2 || events[0] !== result.trace[0] || events[1] !== result.trace[1] ||
     result.trace[0]?.inputs[0]?.artifactName !== "quote.original" ||
     result.trace[1]?.outputs[0]?.artifactName !== "quote.revised" ||
     result.trace[1]?.outputs[0]?.source.kind !== "step" || plan.mode !== "selective" ||

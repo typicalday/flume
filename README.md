@@ -115,6 +115,7 @@ const compile = (run: typeof revise) => compileWorkflow({
 const workflow = compile(revise);
 const { runId, outputs, trace } = await runWorkflow(workflow, {
   inputs: { original: { text: '  Owenflow  ' } },
+  onTrace({ stepId, status }) { console.log(stepId, status); },
 });
 console.log(JSON.stringify({ runId, outputs, trace }, null, 2));
 
@@ -158,6 +159,8 @@ A second run swaps the width and height of a portrait while keeping the same sch
 Each run gets an opaque ID. Trace events include the step ID, status, elapsed time relative to run start, wait time, and duration when the step started and ended. Artifact references identify seeded input or the step that produced it. They carry a run-local occurrence ID and version 1 for this single-attempt runtime. The occurrence ID stays the same when a downstream step reads that output. Only succeeded steps list committed outputs.
 
 Trace records carry graph identifiers and timing without artifact values, exception text, or cancellation reasons. Use static identifiers in graph declarations. Failures expose a summary message, the run ID, and the trace through `WorkflowRunError`. Input validation details, handler exceptions, and cancellation reasons are available through its cause. Handle the cause within the host's error policy because it can contain application data.
+
+Set `onTrace` on the run request to receive live events in trace order. The callback receives the same frozen objects as the final trace, including failure and skip events. It runs synchronously when each event is recorded, so time spent in the callback adds to request latency. Owenflow ignores callback exceptions and does not await returned promises. Delivery is in-process and lasts only for the invocation.
 
 Pass an `AbortSignal` with `runWorkflow(workflow, { inputs, signal })` to cancel. Owenflow signals running handlers, skips unstarted steps, and discards later outputs. A handler must cooperate with its signal to stop its own work. Execution state and traces are in memory for one invocation.
 
