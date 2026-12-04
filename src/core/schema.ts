@@ -46,14 +46,14 @@ const keywords: Record<string, Schema | boolean> = {
   dependentRequired: { type: "object", additionalProperties: strings },
   propertyNames: subschema,
   additionalProperties: subschema,
-  unevaluatedProperties: subschema,
+  unevaluatedProperties: false,
   required: strings,
   minProperties: nonnegative,
   maxProperties: nonnegative,
   prefixItems: schemaArray,
   items: subschema,
   contains: subschema,
-  unevaluatedItems: subschema,
+  unevaluatedItems: false,
   minContains: nonnegative,
   maxContains: nonnegative,
   minItems: nonnegative,
@@ -83,6 +83,14 @@ const meta = new Validator({ type: ["object", "boolean"], properties: keywords }
 
 function discardUnknownAnnotations(schema: Schema | boolean): void {
   if (typeof schema === "boolean") return;
+  if (schema.$ref !== undefined) {
+    const separator = schema.$ref.indexOf("#");
+    if (separator !== -1) {
+      // Match the validator's JSON Pointer keys after decoding the URI fragment.
+      const fragment = decodeURIComponent(schema.$ref.slice(separator + 1));
+      schema.$ref = schema.$ref.slice(0, separator + 1) + encodeURI(fragment).replace(/#/g, "%23");
+    }
+  }
   for (const [key, value] of Object.entries(schema)) {
     if (!Object.hasOwn(keywords, key) && key !== "default" && key !== "const") {
       // Unknown keywords are annotations. Prevent cfworker from indexing annotation data as schemas.

@@ -157,6 +157,32 @@ test("supports local references, including recursion that descends into the valu
     (error) => error instanceof WorkflowRunError && error.phase === "input");
 });
 
+test("normalizes URI fragment escapes before resolving local JSON Pointers", async () => {
+  const object = defineArtifact("object", {
+    $defs: {
+      "café?/100%": {
+        type: "object", properties: { label: { const: "Flume" } }, required: ["label"], additionalProperties: false,
+      },
+    },
+    $ref: "#%2F%24defs%2Fcaf%c3%a9%3F%7E1100%25",
+  });
+  const workflow = compileWorkflow({ inputs: { object }, outputs: { object }, steps: [] });
+  const inputs = { object: { label: "Flume" } };
+  assert.deepEqual((await runWorkflow(workflow, { inputs })).outputs, inputs);
+  await assert.rejects(runWorkflow(workflow, { inputs: { object: { label: "Flume", extra: true } } }),
+    (error) => error instanceof WorkflowRunError && error.phase === "input");
+});
+
+test("rejects unevaluated location keywords even through schema applicators", () => {
+  for (const schema of [
+    { $defs: { A: { properties: { a: true } } }, $ref: "#/$defs/A", allOf: [{ unevaluatedProperties: false }] },
+    { $defs: { unused: { unevaluatedItems: true } }, type: "array", items: true },
+  ] as const) {
+    const object = defineArtifact("object", schema);
+    assert.throws(() => compileWorkflow({ inputs: { object }, outputs: {}, steps: [] }), /artifact object has an invalid schema/);
+  }
+});
+
 test("validates all requested values before invoking steps and rejects undeclared output ports", async () => {
   const workflow = compileWorkflow(definition);
   for (const inputs of [{ initial: "2" }, { initial: Infinity }, {}, { initial: 2, unknown: "unexpected" }]) {
