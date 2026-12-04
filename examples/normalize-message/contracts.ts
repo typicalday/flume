@@ -1,4 +1,4 @@
-import { defineArtifact } from '../../src/core/artifact.ts';
+import { ArtifactDefinition } from '../../src/core/artifact.ts';
 import type { Step } from "../../src/core/step-api.ts";
 
 
@@ -11,14 +11,14 @@ export interface NormalizedMessage {
   words: number;
 }
 
-export const messageInput = defineArtifact<MessageInput>('message.input', {
+export const messageInput = new ArtifactDefinition<MessageInput>('message.input', {
   type: 'object',
   properties: { message: { type: 'string', pattern: '\\S', maxLength: 4096 } },
   required: ['message'],
   additionalProperties: false,
 });
 
-export const normalizedMessage = defineArtifact<NormalizedMessage>('message.normalized', {
+export const normalizedMessage = new ArtifactDefinition<NormalizedMessage>('message.normalized', {
   type: 'object',
   properties: {
     message: { type: 'string', minLength: 1 },
