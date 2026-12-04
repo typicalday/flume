@@ -114,15 +114,23 @@ export function planVerification<Inputs extends ArtifactMap, Outputs extends Art
 ): VerificationPlan {
   const graph = describeWorkflow(workflow);
   const baseline = manifest?.baseline;
-  const previous = baseline && describeWorkflow(baseline.workflow);
   const fullReasons = new Set<string>();
+  let previous: WorkflowDescription | undefined;
+  if (baseline) {
+    try {
+      previous = describeWorkflow(baseline.workflow);
+    } catch {
+      fullReasons.add('The baseline workflow was not admitted by Flume');
+    }
+  }
+  validateSuites(suites, graph, previous);
   const changes: VerificationChange[] = Array.isArray(manifest?.changes) ? [...manifest.changes] : [];
   if (manifest?.complete !== true || !Array.isArray(manifest.changes)) {
     fullReasons.add('The change inventory is incomplete');
   }
-  if (!previous || !baseline) {
+  if (!baseline) {
     fullReasons.add('No baseline workflow and suite inventory were supplied');
-  } else {
+  } else if (previous) {
     validateSuites(baseline.suites, previous);
     if (wiring(previous) !== wiring(graph)) fullReasons.add('Workflow wiring changed');
     if (suiteSignature(baseline.suites) !== suiteSignature(suites)) fullReasons.add('Verification suite declarations changed');
@@ -133,7 +141,6 @@ export function planVerification<Inputs extends ArtifactMap, Outputs extends Art
       }
     }
   }
-  validateSuites(suites, graph, previous);
   function fullPlan(): VerificationPlan {
     const fallbackReasons = [...fullReasons];
     return { mode: 'full', selected: suites.map(({ id }) => ({ id, reasons: fallbackReasons })), deferred: [], fallbackReasons };

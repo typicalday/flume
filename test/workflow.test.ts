@@ -158,12 +158,11 @@ test("supports local references, including recursion that descends into the valu
 });
 
 test("normalizes URI fragment escapes before resolving local JSON Pointers", async () => {
+  const record = {
+    type: "object", properties: { label: { const: "Flume" } }, required: ["label"], additionalProperties: false,
+  };
   const object = defineArtifact("object", {
-    $defs: {
-      "café?/100%": {
-        type: "object", properties: { label: { const: "Flume" } }, required: ["label"], additionalProperties: false,
-      },
-    },
+    $defs: { "café?/100%": record },
     $ref: "#%2F%24defs%2Fcaf%c3%a9%3F%7E1100%25",
   });
   const workflow = compileWorkflow({ inputs: { object }, outputs: { object }, steps: [] });
@@ -204,6 +203,39 @@ test("validates all requested values before invoking steps and rejects undeclare
       return true;
     });
   }
+});
+
+test("publishes neither output when the second output fails validation", async () => {
+  const nonnegative = defineArtifact<number>("nonnegative", { type: "number", minimum: 0 });
+  const split = defineStep({
+    ...increment,
+    outputs: { ...increment.outputs, extra: nonnegative },
+    run: ({ inputs }) => ({ result: inputs.value + 1, extra: inputs.value }),
+  });
+  let dependentCalls = 0;
+  const downstream = defineStep({
+    ...double,
+    run: ({ inputs }) => {
+      dependentCalls++;
+      return { result: inputs.value * 2 };
+    },
+  });
+  const workflow = compileWorkflow({ ...definition, steps: [split, downstream] });
+
+  const valid = await runWorkflow(workflow, { inputs: { initial: 3 } });
+  assert.deepEqual(valid.outputs, { result: 8 });
+  assert.deepEqual(valid.trace[1]?.outputs.map(({ port }) => port), ["result", "extra"]);
+  assert.equal(dependentCalls, 1);
+
+  await assert.rejects(runWorkflow(workflow, { inputs: { initial: -1 } }), (error) => {
+    assert.ok(error instanceof WorkflowRunError);
+    assert.equal(error.phase, "step");
+    assert.deepEqual(error.trace.map(({ status }) => status), ["started", "failed", "skipped"]);
+    assert.deepEqual(error.trace[1]?.outputs, []);
+    assert.equal(error.trace[2]?.inputs[0]?.available, false);
+    return true;
+  });
+  assert.equal(dependentCalls, 1);
 });
 
 test("takes immutable snapshots without invoking data accessors", async () => {
