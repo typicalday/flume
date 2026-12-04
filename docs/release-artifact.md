@@ -22,3 +22,13 @@ Once those prerequisites are met, run this from the verified artifact directory.
 npm publish ./typicalday-owenflow-0.1.0-rc.3.tgz \
   --registry https://registry.npmjs.org --access public --tag next
 ```
+
+After publication, verify the registry receipt against the same approved tarball. If the package already exists, record its `latest` value before publication and confirm it remains unchanged. This release updates only `next`.
+
+```sh
+archive=./typicalday-owenflow-0.1.0-rc.3.tgz
+expected=$(node -e 'const fs = require("node:fs"); const { createHash } = require("node:crypto"); console.log("sha512-" + createHash("sha512").update(fs.readFileSync(process.argv[1])).digest("base64"));' "$archive")
+published=$(npm view @typicalday/owenflow@0.1.0-rc.3 dist.integrity --registry https://registry.npmjs.org)
+next=$(npm view @typicalday/owenflow@next version --registry https://registry.npmjs.org)
+test "$published" = "$expected" && test "$next" = '0.1.0-rc.3'
+```
