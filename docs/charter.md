@@ -1,6 +1,6 @@
-# Flume engineering charter
+# Owenflow engineering charter
 
-Flume makes a backend operation legible in three places: its approved graph says what can happen, a step contract says what one implementation owes, and a run trace says what happened to a particular invocation. A developer changing a normalizer should be able to edit and test that step without reading the HTTP adapter or learning the scheduler.
+Owenflow makes a backend operation legible in three places: its approved graph says what can happen, a step contract says what one implementation owes, and a run trace says what happened to a particular invocation. A developer changing a normalizer should be able to edit and test that step without reading the HTTP adapter or learning the scheduler.
 
 ## Who decides what
 

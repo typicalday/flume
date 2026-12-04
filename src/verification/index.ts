@@ -120,7 +120,7 @@ export function planVerification<Inputs extends ArtifactMap, Outputs extends Art
     try {
       previous = describeWorkflow(baseline.workflow);
     } catch {
-      fullReasons.add('The baseline workflow was not admitted by Flume');
+      fullReasons.add('The baseline workflow was not admitted by Owenflow');
     }
   }
   validateSuites(suites, graph, previous);

@@ -1,9 +1,9 @@
 const cases = [
   {
     name: 'valid message',
-    body: '{"message":"  hello   Flume  "}',
+    body: '{"message":"  hello   Owenflow  "}',
     status: 200,
-    result: { message: 'hello Flume', words: 2 },
+    result: { message: 'hello Owenflow', words: 2 },
   },
   {
     name: 'schema-invalid message',
@@ -22,7 +22,7 @@ const cases = [
 export default {
   async test(_controller, { APP }) {
     for (const { name, body, status, result } of cases) {
-      const response = await APP.fetch('https://flume.test/normalize', {
+      const response = await APP.fetch('https://owenflow.test/normalize', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body,

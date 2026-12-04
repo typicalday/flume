@@ -159,16 +159,16 @@ test("supports local references, including recursion that descends into the valu
 
 test("normalizes URI fragment escapes before resolving local JSON Pointers", async () => {
   const record = {
-    type: "object", properties: { label: { const: "Flume" } }, required: ["label"], additionalProperties: false,
+    type: "object", properties: { label: { const: "Owenflow" } }, required: ["label"], additionalProperties: false,
   };
   const object = defineArtifact("object", {
     $defs: { "café?/100%": record },
     $ref: "#%2F%24defs%2Fcaf%c3%a9%3F%7E1100%25",
   });
   const workflow = compileWorkflow({ inputs: { object }, outputs: { object }, steps: [] });
-  const inputs = { object: { label: "Flume" } };
+  const inputs = { object: { label: "Owenflow" } };
   assert.deepEqual((await runWorkflow(workflow, { inputs })).outputs, inputs);
-  await assert.rejects(runWorkflow(workflow, { inputs: { object: { label: "Flume", extra: true } } }),
+  await assert.rejects(runWorkflow(workflow, { inputs: { object: { label: "Owenflow", extra: true } } }),
     (error) => error instanceof WorkflowRunError && error.phase === "input");
 });
 

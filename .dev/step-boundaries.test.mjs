@@ -27,7 +27,7 @@ function write(root, file, content) {
 }
 
 function fixture(t, stepSource) {
-  const root = mkdtempSync(join(os.tmpdir(), 'flume-policy-'));
+  const root = mkdtempSync(join(os.tmpdir(), 'owenflow-policy-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   write(root, 'src/core/index.ts', '');
   write(root, 'src/core/step-api.ts', '');
@@ -45,6 +45,10 @@ const rejected = [
   ['sibling step import', "import type { other } from './other.ts';", /approved modules/],
   ['raw Node import', "import { readFileSync } from 'node:fs';", /approved modules/],
   ['runtime contract import', "import { messageInput } from '../contracts.ts';", /Use import type/],
+  ['unscoped package import', "import type { Step } from 'owenflow/step-api';", /approved modules/],
+  ['scoped package root in a step', "import type { Step } from '@typicalday/owenflow';", /approved modules/],
+  ['scoped verification import in a step', "import type { VerificationSuite } from '@typicalday/owenflow/verification';", /approved modules/],
+  ['scoped runtime step API import', "import { defineStep } from '@typicalday/owenflow/step-api';", /Use import type/],
   ['path alias', "import type { other } from '@alias';", /approved modules/],
   ['re-export escape', "export { other } from '../contracts.ts';", /re-exports/],
   ['import equals alias', "import raw = require('node:fs');", /import aliases/],
@@ -90,6 +94,12 @@ for (const [name, source, evidence] of rejected) {
 
 test('accepts typed local work and a literal const assertion', (t) => {
   assert.deepEqual(checkStepBoundaries(fixture(t, validStep)), []);
+});
+
+test('accepts the scoped workflow entry and step API type import', (t) => {
+  const root = fixture(t, `import type { Step } from '@typicalday/owenflow/step-api';\n${validStep}`);
+  write(root, workflow, `import { compileWorkflow } from '@typicalday/owenflow';\n${validWorkflow}`);
+  assert.deepEqual(checkStepBoundaries(root), []);
 });
 
 test('checks sources by directory and rejects workflow imports outside the step inventory', (t) => {
