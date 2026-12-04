@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const npm = process.env.npm_execpath;
 assert.ok(npm, 'Run this check through npm run check:package');
+const [option, destination, ...extra] = process.argv.slice(2);
+assert.ok(option === undefined || option === '--retain' && destination?.trim() && extra.length === 0,
+  'Usage: npm run check:package -- [--retain <new-directory>]');
+const retained = destination === undefined ? undefined : resolve(destination);
+if (retained !== undefined) {
+  assert.ok(!lstatSync(retained, { throwIfNoEntry: false }), 'The retained package directory must not exist.');
+}
 const scratch = mkdtempSync(join(tmpdir(), 'owenflow-package-'));
+
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 function run(script, args, cwd, stdio = ['ignore', 'pipe', 'inherit']) {
   return execFileSync(process.execPath, [script, ...args], { cwd, stdio, encoding: 'utf8' });
@@ -27,6 +36,7 @@ function commitFixture(directory, files) {
 try {
   const [packed] = JSON.parse(run(npm, ['pack', '--json', '--pack-destination', scratch], root));
   const tarball = join(scratch, packed.filename);
+  const testedDigest = sha256(readFileSync(tarball));
   const app = join(scratch, 'customer');
   const tools = join(scratch, 'trusted-tools');
   mkdirSync(join(app, 'steps'), { recursive: true });
@@ -187,8 +197,21 @@ console.log(JSON.stringify({ text, status: result.trace[1]?.status, selected: pl
   ], createOrder, 'inherit');
   run('--test', ['order.test.mjs'], createOrder, 'inherit');
 
+  const testedBytes = readFileSync(tarball);
+  assert.equal(sha256(testedBytes), testedDigest, 'The tarball changed during the package checks.');
+  if (retained !== undefined) {
+    mkdirSync(retained);
+    try {
+      writeFileSync(join(retained, packed.filename), testedBytes, { flag: 'wx' });
+      writeFileSync(join(retained, 'SHA256SUMS'), `${testedDigest}  ${packed.filename}\n`, { flag: 'wx' });
+    } catch (error) {
+      rmSync(retained, { recursive: true, force: true });
+      throw error;
+    }
+    console.log(`Retained the tested package in ${retained}.`);
+  }
   console.log(`Verified ${packed.name}@${packed.version} in an isolated project (${packed.entryCount} files, ${packed.size} packed bytes).`);
-  console.log(`SHA-256 ${createHash('sha256').update(readFileSync(tarball)).digest('hex')}  ${packed.filename}`);
+  console.log(`SHA-256 ${testedDigest}  ${packed.filename}`);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

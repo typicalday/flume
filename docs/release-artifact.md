@@ -1,0 +1,13 @@
+# Retrieve the tested package
+
+The **Checks** workflow verifies the checkout SHA before it packs. The package check runs `npm pack` once, uses that tarball for the isolated runtime, TypeScript, policy, and create-order checks, and retains the same bytes after those checks pass. The artifact contains the `.tgz` and its `SHA256SUMS` file.
+
+Artifacts from `pull_request` and `merge_group` events are candidate test outputs. The SHA identifies the tested merge or merge-group checkout. Reviewers can download them to verify the package handoff, but they are ineligible for promotion. No workflow consumes them with release credentials.
+
+1. Open the **Checks** run triggered by the `push` of the approved, merged full commit SHA on `main`. Confirm all required checks passed, including the package and Workerd jobs, and select the intended run attempt.
+2. Download `owenflow-tested-package-push-<full-commit-sha>-<run-attempt>` from that run's **Artifacts** section. Extract the downloaded wrapper ZIP. Check that it contains the expected versioned `.tgz` and `SHA256SUMS`.
+3. In the extracted directory, run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Compare the reported hash with the **Test the packed package** job log. Promote those exact `.tgz` bytes through the separately approved release process.
+
+The checksum covers the npm `.tgz` rather than the GitHub wrapper ZIP. Use the artifact from the verified run if a separate build has a different compressed hash. Node's gzip implementation can produce different compressed bytes for identical package contents.
+
+During local verification, `npm run check:package` uses disposable files as usual. To retain its tested package, run `npm run check:package -- --retain /path/to/new-directory` from the checkout. The destination must not already exist. The check creates it only after the consumer gates pass. Artifact retention does not sign or publish a package to a registry.
