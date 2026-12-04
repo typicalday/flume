@@ -87,6 +87,31 @@ function isHandlerDeclaration(statement) {
     (ts.isArrowFunction(declaration.initializer) || ts.isFunctionExpression(declaration.initializer));
 }
 
+function isInputValue(node, checker, context) {
+  if (!node || !context) return false;
+  if (ts.isIdentifier(node)) {
+    return referenceSymbol(checker, node)?.declarations?.some((declaration) => {
+      if (!ts.isBindingElement(declaration) || declaration.parent !== context.name) return false;
+      const name = declaration.propertyName ?? declaration.name;
+      return (ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === 'inputs';
+    });
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    if (node.name.text === 'inputs' && ts.isIdentifier(node.expression) &&
+        referenceSymbol(checker, node.expression)?.declarations?.includes(context)) return true;
+    return isInputValue(node.expression, checker, context);
+  }
+  return ts.isElementAccessExpression(node) && isInputValue(node.expression, checker, context);
+}
+
+function isDataReason(node, checker, context) {
+  if (ts.isPropertyAssignment(node)) return true;
+  if (ts.isPropertyAccessExpression(node)) return isInputValue(node.expression, checker, context);
+  if (!ts.isBindingElement(node)) return false;
+  const declaration = node.parent.parent;
+  return ts.isVariableDeclaration(declaration) && isInputValue(declaration.initializer, checker, context);
+}
+
 export function inspectFile(file, root, { allowedImports, step }) {
   const findings = [];
   const program = createProgram(file);
@@ -111,11 +136,14 @@ export function inspectFile(file, root, { allowedImports, step }) {
   ]) {
     report(directive.pos, 'Remove the triple-slash reference.');
   }
+  let context;
   if (step) {
     let handlers = 0;
     for (const statement of source.statements) {
-      if (isHandlerDeclaration(statement)) handlers += 1;
-      else if (!ts.isImportDeclaration(statement) && !ts.isTypeAliasDeclaration(statement) &&
+      if (isHandlerDeclaration(statement)) {
+        handlers += 1;
+        context = statement.declarationList.declarations[0].initializer.parameters[0];
+      } else if (!ts.isImportDeclaration(statement) && !ts.isTypeAliasDeclaration(statement) &&
                !ts.isInterfaceDeclaration(statement)) {
         report(statement.getStart(source), 'Put helpers and state inside the exported handler. Only type declarations, type imports, and the handler belong at module scope.');
       }
@@ -146,6 +174,9 @@ export function inspectFile(file, root, { allowedImports, step }) {
       const target = writeTarget(node);
       if (ts.isDeleteExpression(node) || target && !isLocalIdentifier(checker, source, target)) {
         reject('Write only to local variables. Writes to members, globals, and destructuring targets are unavailable in a step.');
+      } else if (target && context && (isInputValue(target, checker, context) ||
+          referenceSymbol(checker, target)?.declarations?.includes(context))) {
+        reject('Keep the handler context and its input binding unchanged. Write to a local variable instead.');
       }
       if (ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node) ||
           ts.isAsExpression(node) && !(ts.isTypeReferenceNode(node.type) &&
@@ -168,7 +199,8 @@ export function inspectFile(file, root, { allowedImports, step }) {
         reject(`Use declared inputs or a local value in place of the ambient name ${node.text}.`);
       }
       const member = memberName(node);
-      if (member && (ts.isIdentifier(member) || ts.isStringLiteral(member)) && restrictedMembers.has(member.text)) {
+      if (member && (ts.isIdentifier(member) || ts.isStringLiteral(member)) && restrictedMembers.has(member.text) &&
+          !(member.text === 'reason' && isDataReason(node, checker, context))) {
         reject(`Member ${member.text} is unavailable in a step.`);
       }
     }
