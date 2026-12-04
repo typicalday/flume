@@ -136,6 +136,15 @@ test("rejects malformed schemas during compilation even in unvisited branches", 
   }
 });
 
+test("admits an empty enumeration and rejects every instance", async () => {
+  const value = defineArtifact("value", { enum: [] });
+  const workflow = compileWorkflow({ inputs: { value }, outputs: { value }, steps: [] });
+  for (const instance of [null, false, 42, "foo", [], {}]) {
+    await assert.rejects(runWorkflow(workflow, { inputs: { value: instance } }),
+      (error) => error instanceof WorkflowRunError && error.phase === "input");
+  }
+});
+
 test("supports local references, including recursion that descends into the value", async () => {
   const tree = defineArtifact("tree", {
     $defs: {

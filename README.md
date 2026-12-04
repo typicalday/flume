@@ -157,6 +157,8 @@ Pass an `AbortSignal` with `runWorkflow(workflow, { inputs, signal })` to cancel
 
 Artifact schemas use a Draft 2020-12 profile backed by `@cfworker/json-schema`. It supports JSON Schema objects and booleans, object and array constraints, scalar constraints, common applicators such as `allOf` and `if`, and static references to definitions and anchors in the same declared schema. Local reference fragments accept URI percent escapes and JSON Pointer escapes (`~0` and `~1`). Compilation rejects malformed recognized keywords, unresolved references, and reference cycles that recurse without descending into the data. Dynamic references, custom vocabularies, legacy recursive references, remote schema loading, `unevaluatedProperties`, and `unevaluatedItems` are outside the profile. Use `additionalProperties` and `items` to constrain extra properties and array elements within the same schema object. Owenflow validates plain JSON values and freezes their snapshots at entry and at each step's output boundary. The TypeScript payload type and JSON Schema must describe the same values.
 
+An empty `enum` accepts no values. `format` follows the underlying validator's supported checks, so applications should use a dedicated check when they rely on a specific format.
+
 ## Step ownership
 
 The normalization pilot separates the approved contract and graph from the implementation, acceptance tests, and transport. Run the scope checker from trusted policy against the owner-approved base and candidate. Static checks catch prohibited dependencies and out-of-scope edits. Owners control task scope, fixtures, and acceptance. Treat handler code as trusted code in the same process. [Step contribution rules](AGENTS.md) · [Engineering charter](docs/charter.md)
