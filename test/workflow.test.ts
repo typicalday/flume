@@ -145,6 +145,16 @@ test("admits an empty enumeration and rejects every instance", async () => {
   }
 });
 
+test("accepts repeated enum entries and still requires membership", async () => {
+  const value = defineArtifact("value", { enum: ["pending", "pending", { width: 160 }, { width: 160 }] });
+  const workflow = compileWorkflow({ inputs: { value }, outputs: { value }, steps: [] });
+  for (const member of ["pending", { width: 160 }]) {
+    assert.deepEqual((await runWorkflow(workflow, { inputs: { value: member } })).outputs, { value: member });
+  }
+  await assert.rejects(runWorkflow(workflow, { inputs: { value: { width: 320 } } }),
+    (error) => error instanceof WorkflowRunError && error.phase === "input");
+});
+
 test("supports local references, including recursion that descends into the value", async () => {
   const tree = defineArtifact("tree", {
     $defs: {

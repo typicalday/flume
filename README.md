@@ -157,7 +157,15 @@ Pass an `AbortSignal` with `runWorkflow(workflow, { inputs, signal })` to cancel
 
 Artifact schemas use a Draft 2020-12 profile backed by `@cfworker/json-schema`. It supports JSON Schema objects and booleans, object and array constraints, scalar constraints, common applicators such as `allOf` and `if`, and static references to definitions and anchors in the same declared schema. Local reference fragments accept URI percent escapes and JSON Pointer escapes (`~0` and `~1`). Compilation rejects malformed recognized keywords, unresolved references, and reference cycles that recurse without descending into the data. Dynamic references, custom vocabularies, legacy recursive references, remote schema loading, `unevaluatedProperties`, and `unevaluatedItems` are outside the profile. Use `additionalProperties` and `items` to constrain extra properties and array elements within the same schema object. Owenflow validates plain JSON values and freezes their snapshots at entry and at each step's output boundary. The TypeScript payload type and JSON Schema must describe the same values.
 
-An empty `enum` accepts no values. `format` follows the underlying validator's supported checks, so applications should use a dedicated check when they rely on a specific format.
+An empty `enum` accepts no values, and repeated entries leave membership unchanged. Draft 2020-12 recommends nonempty, unique entries. `format` follows the underlying validator's supported checks, so applications should use a dedicated check when they rely on a specific format. [Draft 2020-12 enum](https://json-schema.org/draft/2020-12/json-schema-validation#name-enum)
+
+Run the optional profile check against a local Git checkout containing the pinned [JSON Schema Test Suite revision](https://github.com/json-schema-org/JSON-Schema-Test-Suite/tree/e2a68a15cd490750fd6b95e604e4054d7d978d1f/validation/tests):
+
+```sh
+npm run check:schema-conformance -- /path/to/JSON-Schema-Test-Suite
+```
+
+The command reads 275 schema groups and runs their 1,013 ordinary Draft 2020-12 cases through workflow compilation and execution. It reports discrepancies by fixture and exits nonzero for any mismatch. It excludes other drafts, tagged format profiles, external schemas, non-progressing recursion cases, and the unsupported keywords above, including their use inside subschemas. Optional and proposed cases are outside the selection. The check reads the pinned Git files locally without fetching anything and runs separately from routine CI.
 
 ## Step ownership
 
