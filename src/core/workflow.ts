@@ -1,5 +1,6 @@
 import type { Validator } from "@cfworker/json-schema";
 import type { ArtifactMap, ArtifactValues, DeepReadonly, JsonSchema } from "./artifact.ts";
+import type { DeclarationKind } from "./declaration.ts";
 import { dataEntries, snapshotJson } from "./json.ts";
 import { compileSchema, validateArtifact } from "./schema.ts";
 import type { ArtifactSource, TraceArtifact, TraceEvent } from "./trace.ts";
@@ -51,8 +52,9 @@ function definitionFields(
   definition: unknown,
   expected: readonly string[],
   context: string,
+  declaration?: DeclarationKind,
 ): Map<string, unknown> {
-  const fields = new Map(dataEntries(definition, context));
+  const fields = new Map(dataEntries(definition, context, declaration));
   if (fields.size !== expected.length || expected.some((key) => !fields.has(key))) {
     throw new TypeError(`${context} must declare ${expected.join(", ")}`);
   }
@@ -79,7 +81,7 @@ export function compileWorkflow<const Inputs extends ArtifactMap, const Outputs 
     const names = new Set<string>();
     return Object.freeze(Object.fromEntries(dataEntries(ports, context).map(([key, declaration]) => {
       const port = identifier(key, `${context} port`);
-      const fields = definitionFields(declaration, ["name", "schema"], `${context}.${port}`);
+      const fields = definitionFields(declaration, ["name", "schema"], `${context}.${port}`, "artifact");
       const name = identifier(fields.get("name"), `${context}.${port} artifact name`);
       if (names.has(name)) throw new Error(`${context} lists artifact ${name} more than once`);
       names.add(name);
@@ -104,7 +106,7 @@ export function compileWorkflow<const Inputs extends ArtifactMap, const Outputs 
   Object.values(inputs).forEach(({ name }) => producers.set(name, null));
 
   for (const rawStep of rawSteps) {
-    const step = definitionFields(rawStep, ["id", "inputs", "outputs", "run"], "workflow step");
+    const step = definitionFields(rawStep, ["id", "inputs", "outputs", "run"], "workflow step", "step");
     const id = identifier(step.get("id"), "step ID");
     if (steps.has(id)) throw new Error(`duplicate step ID ${id}`);
     const run = step.get("run");
