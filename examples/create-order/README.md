@@ -29,9 +29,9 @@ cp -R examples/create-order "$order_demo/app"
 cd "$order_demo/app"
 npm init -y
 npm pkg set type=module
-npm install ../typicalday-owenflow-0.1.0-rc.1.tgz hono@4.13.23
+npm install ../typicalday-owenflow-0.1.0-rc.2.tgz hono@4.13.23
 npm install --save-dev typescript@5.9.3 @types/node@22.19.19
-npx tsc --module NodeNext --target ES2023 --strict --types node \
+./node_modules/.bin/tsc --module NodeNext --target ES2023 --strict --types node \
   --rewriteRelativeImportExtensions --outDir dist cli.ts http.ts
 node dist/cli.js '{"orderId":"example-order","sku":"sample-notebook","quantity":2,"maxTotalCents":900}'
 node --test order.test.mjs
@@ -57,5 +57,9 @@ acceptance test. A quote-only task edits `steps/quote-order.ts`. Its handler
 imports only the approved type and multiplies the requested quantity by the
 offer's price in cents. Preserve the artifact IDs, schemas and approval
 behavior. The example's `.owenflow-policy.json` records which contract governs
-each step. From the Owenflow checkout, `npm run check:package` runs this example
+each of the three steps. Commit that inventory with the approved app baseline.
+Run the [optional step policy](../../README.md#use-the-step-policy-in-your-app)
+from the trusted tools directory with the app checkout, full approved base SHA,
+and exact task path such as `steps/quote-order.ts`. From the Owenflow checkout,
+`npm run check:package` checks all three step assignments and runs this example
 against the installed tarball.

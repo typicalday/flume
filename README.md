@@ -4,6 +4,12 @@ Owenflow is a TypeScript framework for code-first backend workflows. The applica
 
 The execution model describes graph compilation, artifact readiness, and the lifetime of a run. [Execution model](docs/execution-model.md)
 
+## In 0.1.0-rc.2
+
+- Added `owenflow-policy` for checking one delegated step in a separate application against its owner-approved Git baseline.
+- Added a three-step order example that joins independent quote and stock results and exposes the same operation through Hono and a CLI.
+- Corrected empty and duplicate `enum` handling and added a pinned audit of the supported JSON Schema profile.
+
 ## Run the checkout
 
 Use Node.js 22.13 or later. From this checkout, install the locked dependencies and run the message-normalization example.
@@ -44,7 +50,7 @@ npm pack --pack-destination "$owenflow_demo"
 mkdir "$owenflow_demo/app"
 cd "$owenflow_demo/app"
 npm init -y
-npm install "../typicalday-owenflow-0.1.0-rc.1.tgz"
+npm install "../typicalday-owenflow-0.1.0-rc.2.tgz"
 npm install --save-dev typescript@5.9.3
 ```
 
@@ -127,7 +133,7 @@ console.log(fallback.mode, fallback.selected.map(({ id }) => id), fallback.fallb
 ```
 
 ```sh
-npx tsc --module NodeNext --target ES2023 --strict --outDir dist main.mts
+./node_modules/.bin/tsc --module NodeNext --target ES2023 --strict --outDir dist main.mts
 node dist/main.mjs
 ```
 
