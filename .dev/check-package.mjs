@@ -21,8 +21,9 @@ try {
   assert.equal(packed.name, '@typicalday/owenflow');
   assert.equal(packed.filename, `typicalday-owenflow-${pkg.version}.tgz`);
   assert.equal(pkg.private, true);
+  assert.equal(pkg.license, 'Apache-2.0');
   assert.ok(files.has('README.md'), 'Missing README.md');
-  if (existsSync(join(root, 'LICENSE'))) assert.ok(files.has('LICENSE'), 'Missing LICENSE');
+  assert.ok(files.has('LICENSE'), 'Missing LICENSE');
   for (const file of files) {
     assert.match(file, /^(?:README\.md|LICENSE|package\.json|dist\/src\/(?:core|verification)\/.+\.(?:js|d\.ts))$/);
   }
