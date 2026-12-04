@@ -9,6 +9,7 @@ The execution model describes graph compilation, artifact readiness, and the lif
 - Added `owenflow-policy` for checking one delegated step in a separate application against its owner-approved Git baseline.
 - Added a three-step order example that joins independent quote and stock results and exposes the same operation through Hono and a CLI.
 - Corrected empty and duplicate `enum` handling and added a pinned audit of the supported JSON Schema profile.
+- Added an optional per-run live trace observer and kept private host error causes out of sibling step signals. The observer delivers events in process and has no hosted console exporter.
 
 ## Run the checkout
 
