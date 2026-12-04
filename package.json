@@ -1,8 +1,11 @@
 {
   "name": "@typicalday/owenflow",
-  "version": "0.1.0-rc.2",
-  "private": true,
+  "version": "0.1.0-rc.3",
   "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  },
   "homepage": "https://github.com/typicalday/owenflow#readme",
   "repository": {
     "type": "git",

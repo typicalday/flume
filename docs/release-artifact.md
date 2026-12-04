@@ -11,3 +11,14 @@ Artifacts from `pull_request` and `merge_group` events are candidate test output
 The checksum covers the npm `.tgz` rather than the GitHub wrapper ZIP. Use the artifact from the verified run if a separate build has a different compressed hash. Node's gzip implementation can produce different compressed bytes for identical package contents.
 
 During local verification, `npm run check:package` uses disposable files as usual. To retain its tested package, run `npm run check:package -- --retain /path/to/new-directory` from the checkout. The destination must not already exist. The check creates it only after the consumer gates pass. Artifact retention does not sign or publish a package to a registry.
+
+## Promote RC.3 to npm
+
+Confirm the release contribution has genuine signature coverage under the [Owenflow CLA](../CONTRIBUTING.md) before merge. A skipped CLA check does not demonstrate coverage. The authorized publisher verifies the exact version and checksum from the green `main` push, confirms publish access to the `@typicalday` scope, and completes any npm authentication or multi-factor prompt. A successful package check or npm dry run does not authorize a registry write.
+
+Once those prerequisites are met, run this from the verified artifact directory. This command publishes the existing tarball without rebuilding it and selects `next` explicitly.
+
+```sh
+npm publish ./typicalday-owenflow-0.1.0-rc.3.tgz \
+  --registry https://registry.npmjs.org --access public --tag next
+```

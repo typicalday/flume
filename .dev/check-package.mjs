@@ -45,8 +45,19 @@ try {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.equal(packed.name, '@typicalday/owenflow');
   assert.equal(packed.filename, `typicalday-owenflow-${pkg.version}.tgz`);
-  assert.equal(pkg.private, true);
-  assert.equal(pkg.license, 'Apache-2.0');
+  const manifest = JSON.parse(execFileSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' }));
+  assert.equal(manifest.name, packed.name);
+  assert.equal(manifest.version, pkg.version);
+  assert.equal(manifest.version, packed.version);
+  assert.equal(manifest.license, 'Apache-2.0');
+  assert.ok(manifest.private === undefined || manifest.private === false, 'The packed private field must be absent or false');
+  assert.equal(manifest.publishConfig?.access, 'public');
+  if (/^\d+\.\d+\.\d+-/u.test(manifest.version)) {
+    assert.equal(manifest.publishConfig?.tag, 'next', 'Prereleases must use the next distribution tag');
+  }
+  assert.deepEqual(manifest.exports, pkg.exports);
+  assert.deepEqual(manifest.bin, pkg.bin);
+  assert.deepEqual(manifest.dependencies, pkg.dependencies);
   assert.ok(files.has('README.md'), 'Missing README.md');
   assert.ok(files.has('LICENSE'), 'Missing LICENSE');
   for (const file of files) {

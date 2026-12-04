@@ -29,7 +29,7 @@ cp -R examples/create-order "$order_demo/app"
 cd "$order_demo/app"
 npm init -y
 npm pkg set type=module
-npm install ../typicalday-owenflow-0.1.0-rc.2.tgz hono@4.13.23
+npm install ../typicalday-owenflow-0.1.0-rc.3.tgz hono@4.13.23
 npm install --save-dev typescript@5.9.3 @types/node@22.19.19
 ./node_modules/.bin/tsc --module NodeNext --target ES2023 --strict --types node \
   --rewriteRelativeImportExtensions --outDir dist cli.ts http.ts

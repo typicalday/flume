@@ -4,6 +4,10 @@ Owenflow is a TypeScript framework for code-first backend workflows. The applica
 
 The execution model describes graph compilation, artifact readiness, and the lifetime of a run. [Execution model](docs/execution-model.md)
 
+## In 0.1.0-rc.3
+
+The candidate is configured for public npm distribution on the `next` channel. The [release procedure](docs/release-artifact.md) explains how an authorized publisher verifies the tested tarball.
+
 ## In 0.1.0-rc.2
 
 - Added `owenflow-policy` for checking one delegated step in a separate application against its owner-approved Git baseline.
@@ -51,11 +55,11 @@ npm pack --pack-destination "$owenflow_demo"
 mkdir "$owenflow_demo/app"
 cd "$owenflow_demo/app"
 npm init -y
-npm install "../typicalday-owenflow-0.1.0-rc.2.tgz"
+npm install "../typicalday-owenflow-0.1.0-rc.3.tgz"
 npm install --save-dev typescript@5.9.3
 ```
 
-The private package provides `@typicalday/owenflow` for workflow compilation and execution, `@typicalday/owenflow/artifact` for artifact declarations, `@typicalday/owenflow/step-api` for step authoring types, and `@typicalday/owenflow/verification` for verification planning. Hono is an example development dependency. From the Owenflow checkout, `npm run check:package` packs and tests the public JavaScript modules and TypeScript declarations in a separate project.
+The package provides `@typicalday/owenflow` for workflow compilation and execution, `@typicalday/owenflow/artifact` for artifact declarations, `@typicalday/owenflow/step-api` for step authoring types, and `@typicalday/owenflow/verification` for verification planning. Hono is an example development dependency. From the Owenflow checkout, `npm run check:package` packs and tests the public JavaScript modules and TypeScript declarations in a separate project.
 
 Run `npm run bench:request` to sample in-process latency for the normalizer behind Hono, with a direct handler as the baseline. It checks response equality and reports p50 and p95 in microseconds for each sample. The benchmark excludes network and startup time.
 
