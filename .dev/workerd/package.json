@@ -1,0 +1,16 @@
+{
+  "name": "flume-workerd-verification",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "workerd": "1.20261123.1"
+  }
+}

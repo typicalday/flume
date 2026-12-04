@@ -1,0 +1,49 @@
+{
+  "name": "flume",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test test/*.test.ts",
+    "check": "npm run typecheck && npm run check:boundaries && npm test && npm run build",
+    "check:boundaries": "node .dev/check-step-boundaries.mjs && node --test .dev/step-boundaries.test.mjs",
+    "example": "node --disable-warning=ExperimentalWarning --experimental-strip-types examples/normalize-message/cli.ts",
+    "prepack": "npm run build",
+    "check:package": "node .dev/check-package.mjs"
+  },
+  "dependencies": {
+    "@cfworker/json-schema": "4.1.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "typescript": "5.9.3",
+    "hono": "4.13.23"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/src/core/index.d.ts",
+      "default": "./dist/src/core/index.js"
+    },
+    "./artifact": {
+      "types": "./dist/src/core/artifact.d.ts",
+      "default": "./dist/src/core/artifact.js"
+    },
+    "./step-api": {
+      "types": "./dist/src/core/step-api.d.ts",
+      "default": "./dist/src/core/step-api.js"
+    },
+    "./verification": {
+      "types": "./dist/src/verification/index.d.ts",
+      "default": "./dist/src/verification/index.js"
+    }
+  },
+  "files": [
+    "dist/src/core",
+    "dist/src/verification"
+  ]
+}
