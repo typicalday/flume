@@ -1,0 +1,5 @@
+/node_modules/
+/dist/
+/.owenloop/
+*.tgz
+.DS_Store
