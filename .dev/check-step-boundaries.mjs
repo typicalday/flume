@@ -15,7 +15,7 @@ const restrictedMembers = new Set([
   'constructor', 'dispatchEvent', 'onabort', 'prototype', 'reason', 'removeEventListener', 'throwIfAborted',
 ]);
 const workflowImports = new Set([
-  '../../src/core/index.ts', './contracts.ts',
+  '@typicalday/owenflow', '../../src/core/index.ts', './contracts.ts',
 ]);
 
 function createProgram(file) {
@@ -224,7 +224,7 @@ export function checkStepBoundaries(root) {
   if (steps.length === 0) findings.push(`${relative(root, stepDirectory)}: expected at least one step source`);
   for (const step of steps) {
     findings.push(...inspectFile(step, root, {
-      allowedImports: new Set([modulePath(step, contracts), modulePath(step, stepApi)]),
+      allowedImports: new Set(['@typicalday/owenflow/step-api', modulePath(step, contracts), modulePath(step, stepApi)]),
       step: true,
     }));
   }

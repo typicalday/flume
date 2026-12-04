@@ -44,9 +44,9 @@ test("a step can consume and produce separately named artifact declarations usin
   assert.deepEqual(original.schema, revised.schema);
 
   const workflow = compileWorkflow({ inputs, outputs, steps: [step] });
-  const { trace, outputs: result } = await runWorkflow(workflow, { inputs: { original: { text: "  Flume  " } } });
+  const { trace, outputs: result } = await runWorkflow(workflow, { inputs: { original: { text: "  Owenflow  " } } });
   const text: string = result.revised.text;
-  assert.equal(text, "Flume");
+  assert.equal(text, "Owenflow");
   assert.ok(Object.isFrozen(result.revised));
   assert.deepEqual(describeWorkflow(workflow).artifacts, ["quote.original", "quote.revised"]);
   assert.equal(trace[0]?.inputs[0]?.artifactName, "quote.original");
@@ -58,7 +58,7 @@ test("a step can consume and produce separately named artifact declarations usin
     error instanceof WorkflowRunError && error.phase === "step");
 });
 
-test("class admission is limited to Flume declarations", () => {
+test("class admission is limited to Owenflow declarations", () => {
   class OtherArtifact {
     readonly name = "quote.other";
     readonly schema = quoteSchema;

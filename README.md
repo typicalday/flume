@@ -1,6 +1,8 @@
-# Flume
+# Owenflow
 
-Flume is a TypeScript framework for code-first backend workflows. The application owner declares a graph of typed JSON artifacts and steps. Flume validates the graph before execution, schedules independent work as soon as its inputs are ready, and records a trace for each invocation.
+Owenflow is a TypeScript framework for code-first backend workflows. The application owner declares a graph of typed JSON artifacts and steps. Owenflow validates the graph before execution, schedules independent work as soon as its inputs are ready, and records a trace for each invocation.
+
+The execution model describes graph compilation, artifact readiness, and the lifetime of a run. [Execution model](docs/execution-model.md)
 
 ## Run the checkout
 
@@ -8,10 +10,10 @@ Use Node.js 22.13 or later. From this checkout, install the locked dependencies 
 
 ```sh
 npm ci --ignore-scripts
-npm run example -- '{"message":"  Hello    Flume  "}'
+npm run example -- '{"message":"  Hello    Owenflow  "}'
 ```
 
-The CLI prints `{"message":"Hello Flume","words":2}`. The same workflow runs through the Hono adapter. This calls its HTTP entry point in-process.
+The CLI prints `{"message":"Hello Owenflow","words":2}`. The same workflow runs through the Hono adapter. This calls its HTTP entry point in-process.
 
 ```sh
 node --disable-warning=ExperimentalWarning --experimental-strip-types --input-type=module <<'JS'
@@ -20,7 +22,7 @@ import { app } from './examples/normalize-message/http.ts';
 const response = await app.request('/normalize', {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ message: '  Hello    Flume  ' }),
+  body: JSON.stringify({ message: '  Hello    Owenflow  ' }),
 });
 console.log(response.status, await response.json());
 JS
@@ -30,27 +32,27 @@ The adapter returns HTTP 200 with the normalized message and word count. A blank
 
 ## Use the packaged framework
 
-Pack from the Flume checkout and install the tarball in an application project. The commands below make a temporary project for trying the example.
+Pack from the Owenflow checkout and install the tarball in an application project. The commands below make a temporary project for trying the example.
 
 ```sh
-flume_demo=$(mktemp -d)
-npm pack --pack-destination "$flume_demo"
-mkdir "$flume_demo/app"
-cd "$flume_demo/app"
+owenflow_demo=$(mktemp -d)
+npm pack --pack-destination "$owenflow_demo"
+mkdir "$owenflow_demo/app"
+cd "$owenflow_demo/app"
 npm init -y
-npm install "../flume-0.1.0.tgz"
+npm install "../typicalday-owenflow-0.1.0.tgz"
 npm install --save-dev typescript@5.9.3
 ```
 
-The package provides `flume` for workflow compilation and execution, `flume/artifact` for artifact declarations, `flume/step-api` for step authoring types, and `flume/verification` for verification planning. Hono is an example development dependency. From the Flume checkout, `npm run check:package` packs and tests the public JavaScript modules and TypeScript declarations in a separate project.
+The private package provides `@typicalday/owenflow` for workflow compilation and execution, `@typicalday/owenflow/artifact` for artifact declarations, `@typicalday/owenflow/step-api` for step authoring types, and `@typicalday/owenflow/verification` for verification planning. Hono is an example development dependency. From the Owenflow checkout, `npm run check:package` packs and tests the public JavaScript modules and TypeScript declarations in a separate project.
 
 Create the following files in the temporary application. The owner declares the original and revised quote roles with one payload type and schema, then composes a step instance from the contract and its separately authored handler. The handler consumes its typed input and returns its output without changing shared state.
 
 `contracts.mts`
 
 ```typescript
-import { ArtifactDefinition } from 'flume/artifact';
-import type { Step } from 'flume/step-api';
+import { ArtifactDefinition } from '@typicalday/owenflow/artifact';
+import type { Step } from '@typicalday/owenflow/step-api';
 
 type Quote = { text: string };
 const quoteSchema = {
@@ -87,9 +89,9 @@ export const revise: ReviseHandler = ({ inputs }) => ({
 `main.mts`
 
 ```typescript
-import { compileWorkflow, runWorkflow, StepDefinition } from 'flume';
-import { planVerification } from 'flume/verification';
-import type { VerificationSuite } from 'flume/verification';
+import { compileWorkflow, runWorkflow, StepDefinition } from '@typicalday/owenflow';
+import { planVerification } from '@typicalday/owenflow/verification';
+import type { VerificationSuite } from '@typicalday/owenflow/verification';
 import { reviseStep } from './contracts.mjs';
 import { revise } from './revise.mjs';
 
@@ -100,7 +102,7 @@ const compile = (run: typeof revise) => compileWorkflow({
 });
 const workflow = compile(revise);
 const { runId, outputs, trace } = await runWorkflow(workflow, {
-  inputs: { original: { text: '  Flume  ' } },
+  inputs: { original: { text: '  Owenflow  ' } },
 });
 console.log(JSON.stringify({ runId, outputs, trace }, null, 2));
 
@@ -123,7 +125,7 @@ npx tsc --module NodeNext --target ES2023 --strict --outDir dist main.mts
 node dist/main.mjs
 ```
 
-The workflow returns `{ revised: { text: 'Flume' } }`. Its trace identifies both roles by their declared names. Declaration instances and their own schema or port containers are frozen. Named subclasses can set their role name or step options through the base constructor. Keep invocation state in the delegated handler and its JSON payloads. Plain declarations and the `defineArtifact` and `defineStep` factories also work.
+The workflow returns `{ revised: { text: 'Owenflow' } }`. Its trace identifies both roles by their declared names. Declaration instances and their own schema or port containers are frozen. Named subclasses can set their role name or step options through the base constructor. Keep invocation state in the delegated handler and its JSON payloads. Plain declarations and the `defineArtifact` and `defineStep` factories also work.
 
 The planner selects `revise-step` for the classified handler change and defers `quote-schema`. The incomplete change manifest selects both suites. Registered suites can make claims about a step, an input binding, a contract, an artifact instance, or an integration with upstream dependencies. A new instance can require evidence about that instance without changing its contract. The planner reports selections and reasons for a test runner to act on. Supply the approved baseline graph and suite inventory. The planner detects schema changes between graphs. It falls back to all registered suites when the baseline, classification, or relevant implementation or contract coverage is missing, or when graph wiring or suite declarations change.
 
@@ -145,9 +147,9 @@ Each run gets an opaque ID. Trace events include the step ID, status, elapsed ti
 
 Trace records carry graph identifiers and timing without artifact values, exception text, or cancellation reasons. Use static identifiers in graph declarations. Failures expose a summary message, the run ID, and the trace through `WorkflowRunError`. Input validation details, handler exceptions, and cancellation reasons are available through its cause. Handle the cause within the host's error policy because it can contain application data.
 
-Pass an `AbortSignal` with `runWorkflow(workflow, { inputs, signal })` to cancel. Flume signals running handlers, skips unstarted steps, and discards later outputs. A handler must cooperate with its signal to stop its own work. Execution state and traces are in memory for one invocation.
+Pass an `AbortSignal` with `runWorkflow(workflow, { inputs, signal })` to cancel. Owenflow signals running handlers, skips unstarted steps, and discards later outputs. A handler must cooperate with its signal to stop its own work. Execution state and traces are in memory for one invocation.
 
-Artifact schemas use a Draft 2020-12 profile backed by `@cfworker/json-schema`. It supports JSON Schema objects and booleans, object and array constraints, scalar constraints, common applicators such as `allOf` and `if`, and static references to definitions and anchors in the same declared schema. Local reference fragments accept URI percent escapes and JSON Pointer escapes (`~0` and `~1`). Compilation rejects malformed recognized keywords, unresolved references, and reference cycles that recurse without descending into the data. Dynamic references, custom vocabularies, legacy recursive references, remote schema loading, `unevaluatedProperties`, and `unevaluatedItems` are outside the profile. Use `additionalProperties` and `items` to constrain extra properties and array elements within the same schema object. Flume validates plain JSON values and freezes their snapshots at entry and at each step's output boundary. The TypeScript payload type and JSON Schema must describe the same values.
+Artifact schemas use a Draft 2020-12 profile backed by `@cfworker/json-schema`. It supports JSON Schema objects and booleans, object and array constraints, scalar constraints, common applicators such as `allOf` and `if`, and static references to definitions and anchors in the same declared schema. Local reference fragments accept URI percent escapes and JSON Pointer escapes (`~0` and `~1`). Compilation rejects malformed recognized keywords, unresolved references, and reference cycles that recurse without descending into the data. Dynamic references, custom vocabularies, legacy recursive references, remote schema loading, `unevaluatedProperties`, and `unevaluatedItems` are outside the profile. Use `additionalProperties` and `items` to constrain extra properties and array elements within the same schema object. Owenflow validates plain JSON values and freezes their snapshots at entry and at each step's output boundary. The TypeScript payload type and JSON Schema must describe the same values.
 
 ## Step ownership
 

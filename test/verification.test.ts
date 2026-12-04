@@ -171,7 +171,7 @@ test('falls back to the full suite for missing classification, unknown IDs, or u
     baseline: { workflow: {} as never, suites }, complete: true, changes: [],
   });
   assert.equal(counterfeit.mode, 'full');
-  assert.deepEqual(counterfeit.fallbackReasons, ['The baseline workflow was not admitted by Flume']);
+  assert.deepEqual(counterfeit.fallbackReasons, ['The baseline workflow was not admitted by Owenflow']);
 });
 
 test('rejects duplicate suite IDs and unrecognized declared evidence subjects', () => {

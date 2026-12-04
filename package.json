@@ -1,7 +1,16 @@
 {
-  "name": "flume",
+  "name": "@typicalday/owenflow",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/typicalday/owenflow#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typicalday/owenflow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/typicalday/owenflow/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.13.0"

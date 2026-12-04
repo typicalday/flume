@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 
 const require = createRequire(import.meta.url);
 const { default: workerd, version } = require('workerd');
-const directory = mkdtempSync(join(tmpdir(), 'flume-workerd-smoke-'));
+const directory = mkdtempSync(join(tmpdir(), 'owenflow-workerd-smoke-'));
 
 try {
   await build({

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const npm = process.env.npm_execpath;
 assert.ok(npm, 'Run this check through npm run check:package');
-const scratch = mkdtempSync(join(tmpdir(), 'flume-package-'));
+const scratch = mkdtempSync(join(tmpdir(), 'owenflow-package-'));
 
 function run(script, args, cwd, stdio = ['ignore', 'pipe', 'inherit']) {
   return execFileSync(process.execPath, [script, ...args], { cwd, stdio, encoding: 'utf8' });
@@ -18,31 +18,36 @@ try {
   const [packed] = JSON.parse(run(npm, ['pack', '--json', '--pack-destination', scratch], root));
   const files = new Set(packed.files.map(({ path }) => path));
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  assert.equal(packed.name, '@typicalday/owenflow');
+  assert.equal(packed.filename, `typicalday-owenflow-${pkg.version}.tgz`);
   assert.equal(pkg.private, true);
+  assert.equal(pkg.license, 'Apache-2.0');
+  assert.ok(files.has('README.md'), 'Missing README.md');
+  assert.ok(files.has('LICENSE'), 'Missing LICENSE');
   for (const file of files) {
-    assert.match(file, /^(?:README\.md|package\.json|dist\/src\/(?:core|verification)\/.+\.(?:js|d\.ts))$/);
+    assert.match(file, /^(?:README\.md|LICENSE|package\.json|dist\/src\/(?:core|verification)\/.+\.(?:js|d\.ts))$/);
   }
   for (const target of Object.values(pkg.exports)) {
     assert.ok(files.has(target.types.slice(2)), `Missing declaration ${target.types}`);
     assert.ok(files.has(target.default.slice(2)), `Missing module ${target.default}`);
   }
 
-  writeFileSync(join(scratch, 'package.json'), JSON.stringify({ name: 'flume-package-check', private: true }));
+  writeFileSync(join(scratch, 'package.json'), JSON.stringify({ name: 'owenflow-package-check', private: true }));
   run(npm, [
     'install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock',
     join(scratch, packed.filename),
   ], scratch);
   const installed = JSON.parse(run(npm, ['ls', '--omit=dev', '--all', '--json'], scratch));
-  assert.deepEqual(Object.keys(installed.dependencies), ['flume']);
-  assert.deepEqual(Object.keys(installed.dependencies.flume.dependencies), ['@cfworker/json-schema']);
+  assert.deepEqual(Object.keys(installed.dependencies), [pkg.name]);
+  assert.deepEqual(Object.keys(installed.dependencies[pkg.name].dependencies), ['@cfworker/json-schema']);
   assert.ok(!existsSync(join(scratch, 'node_modules/hono')));
 
   writeFileSync(join(scratch, 'consumer.mts'), `
-import { compileWorkflow, describeWorkflow, runWorkflow } from "flume";
-import { ArtifactDefinition } from "flume/artifact";
-import { StepDefinition } from "flume/step-api";
-import { planVerification } from "flume/verification";
-import type { VerificationSuite } from "flume/verification";
+import { compileWorkflow, describeWorkflow, runWorkflow } from "@typicalday/owenflow";
+import { ArtifactDefinition } from "@typicalday/owenflow/artifact";
+import { StepDefinition } from "@typicalday/owenflow/step-api";
+import { planVerification } from "@typicalday/owenflow/verification";
+import type { VerificationSuite } from "@typicalday/owenflow/verification";
 
 const quoteSchema = {
   type: "object", properties: { text: { type: "string" } }, required: ["text"],
@@ -62,18 +67,18 @@ const step = new StepDefinition({
   run: ({ inputs }) => ({ revised: { text: inputs.original.text.trim() } }),
 });
 const workflow = compileWorkflow({ inputs: { original }, outputs: { revised }, steps: [step] });
-const result = await runWorkflow(workflow, { inputs: { original: { text: "  Flume  " } } });
+const result = await runWorkflow(workflow, { inputs: { original: { text: "  Owenflow  " } } });
 const text: string = result.outputs.revised.text;
 const suites: readonly VerificationSuite[] = [{ id: "revise-step", subjects: [{ kind: "step", step: "revise" }] }];
 const plan = planVerification(workflow, suites, {
   baseline: { workflow, suites }, complete: true, changes: [{ kind: "implementation", step: "revise" }],
 });
-if (text !== "Flume" || describeWorkflow(workflow).steps.length !== 1 ||
+if (text !== "Owenflow" || describeWorkflow(workflow).steps.length !== 1 ||
     result.trace[0]?.inputs[0]?.artifactName !== "quote.original" ||
     result.trace[1]?.outputs[0]?.artifactName !== "quote.revised" ||
     result.trace[1]?.outputs[0]?.source.kind !== "step" || plan.mode !== "selective" ||
     plan.selected[0]?.id !== "revise-step") {
-  throw new Error("Unexpected output from isolated Flume consumer");
+  throw new Error("Unexpected output from isolated Owenflow consumer");
 }
 console.log(JSON.stringify({ text, status: result.trace[1]?.status, selected: plan.selected[0]?.id }));
 `);

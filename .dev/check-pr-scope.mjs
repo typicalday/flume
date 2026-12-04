@@ -90,7 +90,7 @@ function platformReview(reviews, approvers, author, head) {
         decisiveReviews.has(review.state)) latest.set(review.user.id, review);
   }
   return [...latest.values()].find((review) => review.state === 'APPROVED' && review.commit_id === head &&
-    positiveId(review.id) && review.body?.trim() === `Flume platform scope approved for ${head}`);
+    positiveId(review.id) && review.body?.trim() === `Owenflow platform scope approved for ${head}`);
 }
 
 export async function decidePullRequestScope({ get, repository, number, base, head, policy }) {
@@ -128,7 +128,7 @@ export async function decidePullRequestScope({ get, repository, number, base, he
         'This PR widens an existing step change. Split the step-only edit from platform changes. No platform reviewers are configured.');
       const reviews = await listPages(get, `${pullPath}/reviews`, 3000);
       const approval = platformReview(reviews, approvers, pull.user.id, head);
-      need(approval, `An independent trusted reviewer must approve this head with the review text: Flume platform scope approved for ${head}`);
+      need(approval, `An independent trusted reviewer must approve this head with the review text: Owenflow platform scope approved for ${head}`);
       decision = { kind: 'approved-platform-change', reviewerId: approval.user.id, reviewId: approval.id };
     }
   } else {

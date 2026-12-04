@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { decidePullRequestScope } from './check-pr-scope.mjs';
 
-const repository = 'typicalday/flume';
+const repository = 'typicalday/owenflow';
 const repoPath = `/repos/${repository}`;
 const pullPath = `${repoPath}/pulls/14`;
 const base = 'a'.repeat(40);
@@ -23,7 +23,7 @@ const approval = {
   user: { id: reviewer, type: 'User' },
   commit_id: head,
   state: 'APPROVED',
-  body: `Flume platform scope approved for ${head}`,
+  body: `Owenflow platform scope approved for ${head}`,
 };
 
 function fixture({
@@ -149,7 +149,7 @@ test('looks beyond the first page for an existing step touched by a large PR', a
 });
 
 test('classifies actual Git tree modes for an ordinary edit and a symlink replacement', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'flume-pr-scope-'));
+  const root = mkdtempSync(join(tmpdir(), 'owenflow-pr-scope-'));
   t.after(() => rmSync(root, { force: true, recursive: true }));
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trimEnd();
   const commit = (message) => {

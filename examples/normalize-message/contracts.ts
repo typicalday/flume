@@ -1,6 +1,5 @@
+import type { Step } from '@typicalday/owenflow/step-api';
 import { ArtifactDefinition } from '../../src/core/artifact.ts';
-import type { Step } from "../../src/core/step-api.ts";
-
 
 export interface MessageInput {
   message: string;
