@@ -1,4 +1,5 @@
 /node_modules/
+/.dev/workerd/node_modules/
 /dist/
 /.owenloop/
 *.tgz
