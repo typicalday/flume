@@ -156,3 +156,23 @@ Artifact schemas use a Draft 2020-12 profile backed by `@cfworker/json-schema`. 
 ## Step ownership
 
 The normalization pilot separates the approved contract and graph from the implementation, acceptance tests, and transport. Run the scope checker from trusted policy against the owner-approved base and candidate. Static checks catch prohibited dependencies and out-of-scope edits. Owners control task scope, fixtures, and acceptance. Treat handler code as trusted code in the same process. [Step contribution rules](AGENTS.md) · [Engineering charter](docs/charter.md)
+
+### Use the step policy in your app
+
+The package includes the optional `owenflow-policy` command. Install the pinned package and TypeScript `5.9.3` in a separate trusted tooling directory as development dependencies. The runtime and its dependency graph do not load TypeScript.
+
+At the root of the approved app commit, add `.owenflow-policy.json`. List each delegable implementation and its owner-controlled contract by repository-relative `.ts` path.
+
+```json
+{
+  "steps": [{ "path": "steps/quote-order.ts", "contract": "contract.ts" }]
+}
+```
+
+The file-scope guard reads that inventory from the approved commit. Supply the full base SHA and the one exact path authorized for the task. Run the installed command from the trusted tools directory against a separate candidate checkout.
+
+```sh
+./node_modules/.bin/owenflow-policy "$candidate_checkout" "$approved_base_sha" steps/quote-order.ts
+```
+
+The command compares committed, staged, unstaged, and untracked changes. It excludes untracked files in the checkout's root `node_modules/` and `dist/`. The handler may use named type-only imports from its declared contract and `@typicalday/owenflow/step-api`. Keep the graph, schema, fixtures, adapters, and policy inventory outside the delegated file. Run your app's trusted typecheck and acceptance tests separately. Use a reviewer-controlled checkout, Git setup, and tool installation, with the base and exact task path selected independently of the candidate. The command is a static check. Runtime isolation and hosted merge enforcement require their own controls.

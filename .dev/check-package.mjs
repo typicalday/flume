@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,10 @@ function run(script, args, cwd, stdio = ['ignore', 'pipe', 'inherit']) {
 try {
   const [packed] = JSON.parse(run(npm, ['pack', '--json', '--pack-destination', scratch], root));
   const tarball = join(scratch, packed.filename);
+  const app = join(scratch, 'customer');
+  const tools = join(scratch, 'trusted-tools');
+  mkdirSync(join(app, 'steps'), { recursive: true });
+  mkdirSync(tools);
   const files = new Set(packed.files.map(({ path }) => path));
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.equal(packed.name, '@typicalday/owenflow');
@@ -27,29 +31,35 @@ try {
   assert.ok(files.has('README.md'), 'Missing README.md');
   assert.ok(files.has('LICENSE'), 'Missing LICENSE');
   for (const file of files) {
-    assert.match(file, /^(?:README\.md|LICENSE|package\.json|dist\/src\/(?:core|verification)\/.+\.(?:js|d\.ts))$/);
+    assert.match(file, /^(?:README\.md|LICENSE|package\.json|dist\/src\/(?:core|verification)\/.+\.(?:js|d\.ts)|tools\/(?:policy|step-boundaries|step-scope)\.mjs)$/);
   }
   for (const target of Object.values(pkg.exports)) {
     assert.ok(files.has(target.types.slice(2)), `Missing declaration ${target.types}`);
     assert.ok(files.has(target.default.slice(2)), `Missing module ${target.default}`);
   }
 
-  writeFileSync(join(scratch, 'package.json'), JSON.stringify({ name: 'owenflow-package-check', private: true }));
+  assert.equal(pkg.bin['owenflow-policy'], 'tools/policy.mjs');
+  assert.ok(files.has(pkg.bin['owenflow-policy']));
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'owenflow-package-check', private: true, type: 'module' }));
+  writeFileSync(join(tools, 'package.json'), JSON.stringify({ name: 'trusted-owenflow-policy-check', private: true }));
   run(npm, [
     'install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock',
     tarball,
-  ], scratch);
-  const installed = JSON.parse(run(npm, ['ls', '--omit=dev', '--all', '--json'], scratch));
+  ], app);
+  const installed = JSON.parse(run(npm, ['ls', '--omit=dev', '--all', '--json'], app));
   assert.deepEqual(Object.keys(installed.dependencies), [pkg.name]);
   assert.deepEqual(Object.keys(installed.dependencies[pkg.name].dependencies), ['@cfworker/json-schema']);
-  assert.ok(!existsSync(join(scratch, 'node_modules/hono')));
+  for (const dependency of ['hono', 'typescript']) {
+    assert.ok(!existsSync(join(app, 'node_modules', dependency)));
+  }
+  run(npm, [
+    'install', '--save-dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock',
+    tarball, 'typescript@5.9.3',
+  ], tools);
 
-  writeFileSync(join(scratch, 'consumer.mts'), `
-import { compileWorkflow, describeWorkflow, runWorkflow } from "@typicalday/owenflow";
+  writeFileSync(join(app, 'contract.ts'), `
 import { ArtifactDefinition } from "@typicalday/owenflow/artifact";
-import { StepDefinition } from "@typicalday/owenflow/step-api";
-import { planVerification } from "@typicalday/owenflow/verification";
-import type { VerificationSuite } from "@typicalday/owenflow/verification";
+import type { Step } from "@typicalday/owenflow/step-api";
 
 const quoteSchema = {
   type: "object", properties: { text: { type: "string" } }, required: ["text"],
@@ -60,13 +70,29 @@ class OriginalQuote extends ArtifactDefinition<{ text: string }> {
 class RevisedQuote extends ArtifactDefinition<{ text: string }> {
   constructor() { super("quote.revised", quoteSchema); }
 }
-const original = new OriginalQuote();
-const revised = new RevisedQuote();
+export const original = new OriginalQuote();
+export const revised = new RevisedQuote();
+export type ReviseHandler = Step<{ original: typeof original }, { revised: typeof revised }>["run"];
+`);
+  const stepPath = 'steps/revise.ts';
+  const initial = `import type { ReviseHandler } from "../contract.js";
+export const revise: ReviseHandler = ({ inputs }) => ({ revised: { text: inputs.original.text } });
+`;
+  writeFileSync(join(app, stepPath), initial);
+  writeFileSync(join(app, '.owenflow-policy.json'), JSON.stringify({ steps: [{ path: stepPath, contract: 'contract.ts' }] }));
+  writeFileSync(join(app, 'consumer.mts'), `
+import { compileWorkflow, describeWorkflow, runWorkflow } from "@typicalday/owenflow";
+import { StepDefinition } from "@typicalday/owenflow/step-api";
+import { planVerification } from "@typicalday/owenflow/verification";
+import type { VerificationSuite } from "@typicalday/owenflow/verification";
+import { original, revised } from "./contract.js";
+import { revise } from "./steps/revise.js";
+
 const step = new StepDefinition({
   id: "revise",
   inputs: { original },
   outputs: { revised },
-  run: ({ inputs }) => ({ revised: { text: inputs.original.text.trim() } }),
+  run: revise,
 });
 const workflow = compileWorkflow({ inputs: { original }, outputs: { revised }, steps: [step] });
 const result = await runWorkflow(workflow, { inputs: { original: { text: "  Owenflow  " } } });
@@ -84,9 +110,45 @@ if (text !== "Owenflow" || describeWorkflow(workflow).steps.length !== 1 ||
 }
 console.log(JSON.stringify({ text, status: result.trace[1]?.status, selected: plan.selected[0]?.id }));
 `);
-  const tsc = join(root, 'node_modules/typescript/bin/tsc');
-  run(tsc, ['--module', 'NodeNext', '--target', 'ES2023', '--strict', '--outDir', 'dist', 'consumer.mts'], scratch, 'inherit');
-  run(join(scratch, 'dist/consumer.mjs'), [], scratch, 'inherit');
+  const git = (...args) => execFileSync('git', args, { cwd: app, encoding: 'utf8' });
+  git('init', '--quiet', '--object-format=sha1');
+  git('add', '--', 'package.json', 'consumer.mts', 'contract.ts', '.owenflow-policy.json', stepPath);
+  git('-c', 'user.name=Fixture Owner', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgSign=false',
+    'commit', '--quiet', '-m', 'Approve the independent consumer step');
+  const base = git('rev-parse', 'HEAD').trim();
+  const valid = initial.replace('inputs.original.text', 'inputs.original.text.trim()');
+  writeFileSync(join(app, stepPath), valid);
+  const policy = join(tools, 'node_modules', '.bin', 'owenflow-policy');
+  const policyArgs = [app, base, stepPath];
+  run(policy, policyArgs, tools, 'inherit');
+  const withoutTypeScript = spawnSync(process.execPath, [
+    join(app, 'node_modules', '.bin', 'owenflow-policy'), ...policyArgs,
+  ], { cwd: app, encoding: 'utf8' });
+  assert.equal(withoutTypeScript.status, 1);
+  assert.match(withoutTypeScript.stderr, /Install TypeScript in the trusted policy tool installation/u);
+  const deny = (reason) => {
+    const checked = spawnSync(process.execPath, [policy, ...policyArgs], { cwd: tools, encoding: 'utf8' });
+    assert.equal(checked.status, 1, checked.stderr);
+    assert.match(checked.stderr, reason);
+  };
+  writeFileSync(join(app, stepPath), valid.replace('({ revised:', '(fetch("https://example.test/"), { revised:'));
+  deny(/ambient name fetch/u);
+  writeFileSync(join(app, stepPath), valid);
+  const graph = join(app, 'consumer.mts');
+  const graphSource = readFileSync(graph, 'utf8');
+  writeFileSync(graph, `${graphSource}// Changed the graph outside the delegated task.\n`);
+  deny(/Out-of-scope paths:[\s\S]*consumer\.mts/u);
+  writeFileSync(graph, graphSource);
+  const inventory = join(app, '.owenflow-policy.json');
+  const inventorySource = readFileSync(inventory, 'utf8');
+  writeFileSync(inventory, JSON.stringify({ steps: [] }));
+  deny(/Out-of-scope paths:[\s\S]*\.owenflow-policy\.json/u);
+  writeFileSync(inventory, inventorySource);
+  console.log('Consumer policy rejected an ambient effect and changes to the graph or inventory.');
+
+  const tsc = join(tools, 'node_modules/typescript/bin/tsc');
+  run(tsc, ['--module', 'NodeNext', '--target', 'ES2023', '--strict', '--outDir', 'dist', 'consumer.mts'], app, 'inherit');
+  run(join(app, 'dist/consumer.mjs'), [], app, 'inherit');
   console.log(`Verified ${packed.name}@${packed.version} in an isolated project (${packed.entryCount} files, ${packed.size} packed bytes).`);
   console.log(`SHA-256 ${createHash('sha256').update(readFileSync(tarball)).digest('hex')}  ${packed.filename}`);
 } finally {

@@ -54,6 +54,10 @@
   },
   "files": [
     "dist/src/core",
-    "dist/src/verification"
-  ]
+    "dist/src/verification",
+    "tools/*.mjs"
+  ],
+  "bin": {
+    "owenflow-policy": "tools/policy.mjs"
+  }
 }
