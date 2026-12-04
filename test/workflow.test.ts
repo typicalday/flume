@@ -315,11 +315,12 @@ test("starts a dependent step when it is ready while an unrelated step remains p
 
 test("cancels running steps and never invokes unready steps", async () => {
   const controller = new AbortController();
+  let handlerReason: unknown;
   const blocked = defineStep({
     ...increment,
     run: async ({ signal }) => {
       controller.abort("request ended");
-      assert.ok(signal.aborted);
+      handlerReason = signal.reason;
       return new Promise<never>(() => {});
     },
   });
@@ -340,6 +341,9 @@ test("cancels running steps and never invokes unready steps", async () => {
     assert.ok(!JSON.stringify(error.trace).includes("request ended"));
     return true;
   });
+  assert.ok(handlerReason instanceof DOMException);
+  assert.equal(handlerReason.name, "AbortError");
+  assert.ok(!handlerReason.message.includes("request ended"));
 });
 
 test("trace omits payloads and exception text while preserving failed and skipped timing", async () => {
@@ -489,8 +493,20 @@ test("observer cancellation during start prevents handler entry", async () => {
 test("live observation preserves a step failure when its notification cancels the request", async () => {
   const cancel = new AbortController();
   const seen: TraceEvent[] = [];
+  let siblingReason: unknown;
+  const sibling = defineStep({
+    id: "sibling",
+    inputs: {},
+    outputs: {},
+    run: ({ signal }) => new Promise<Record<string, never>>((resolve) => {
+      signal.addEventListener("abort", () => {
+        siblingReason = signal.reason;
+        resolve({});
+      }, { once: true });
+    }),
+  });
   const failed = defineStep({ ...increment, run: () => { throw new Error("private handler error"); } });
-  const workflow = compileWorkflow({ ...definition, steps: [failed, double] });
+  const workflow = compileWorkflow({ ...definition, steps: [sibling, failed, double] });
   await assert.rejects(runWorkflow(workflow, {
     inputs: { initial: 2 },
     signal: cancel.signal,
@@ -502,12 +518,15 @@ test("live observation preserves a step failure when its notification cancels th
     assert.ok(error instanceof WorkflowRunError);
     assert.equal(error.phase, "step");
     assert.ok(error.cause instanceof Error && error.cause.message === "private handler error");
-    assert.deepEqual(seen.map(({ status }) => status), ["started", "failed", "skipped"]);
+    assert.deepEqual(seen.map(({ status }) => status), ["started", "started", "failed", "cancelled", "skipped"]);
     assert.equal(seen.length, error.trace.length);
     seen.forEach((event, index) => assert.strictEqual(event, error.trace[index]));
     assert.ok(!JSON.stringify(seen).includes("private"));
     return true;
   });
+  assert.ok(siblingReason instanceof DOMException);
+  assert.equal(siblingReason.name, "AbortError");
+  assert.ok(!siblingReason.message.includes("private"));
 });
 
 test("delivers only skipped events on input refusal, even if the observer aborts", async () => {

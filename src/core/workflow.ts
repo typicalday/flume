@@ -335,7 +335,7 @@ export async function runWorkflow<Inputs extends ArtifactMap, Outputs extends Ar
     stopping = true;
     if (failedStep !== undefined) record(failedStep, "failed");
     const error = failure(phase, message, cause);
-    controller.abort(error);
+    controller.abort();
     rejectRun(error);
   }
   const onAbort = (): void => stop("aborted", "workflow aborted", request.signal?.reason);
