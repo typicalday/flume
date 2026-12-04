@@ -32,6 +32,10 @@ The adapter returns HTTP 200 with the normalized message and word count. A blank
 
 ## Use the packaged framework
 
+The [create-order example](examples/create-order/README.md) runs a shared Hono
+and CLI workflow from an installed tarball, with independent quote and stock
+steps feeding a receipt.
+
 Pack from the Owenflow checkout and install the tarball in an application project. The commands below make a temporary project for trying the example.
 
 ```sh

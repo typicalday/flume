@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,15 @@ const scratch = mkdtempSync(join(tmpdir(), 'owenflow-package-'));
 
 function run(script, args, cwd, stdio = ['ignore', 'pipe', 'inherit']) {
   return execFileSync(process.execPath, [script, ...args], { cwd, stdio, encoding: 'utf8' });
+}
+
+function commitFixture(directory, files) {
+  const git = (...args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8' });
+  git('init', '--quiet', '--object-format=sha1');
+  git('add', '--', ...files);
+  git('-c', 'user.name=Fixture Owner', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgSign=false',
+    'commit', '--quiet', '-m', 'Approve the independent consumer step');
+  return git('rev-parse', 'HEAD').trim();
 }
 
 try {
@@ -110,12 +119,7 @@ if (text !== "Owenflow" || describeWorkflow(workflow).steps.length !== 1 ||
 }
 console.log(JSON.stringify({ text, status: result.trace[1]?.status, selected: plan.selected[0]?.id }));
 `);
-  const git = (...args) => execFileSync('git', args, { cwd: app, encoding: 'utf8' });
-  git('init', '--quiet', '--object-format=sha1');
-  git('add', '--', 'package.json', 'consumer.mts', 'contract.ts', '.owenflow-policy.json', stepPath);
-  git('-c', 'user.name=Fixture Owner', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgSign=false',
-    'commit', '--quiet', '-m', 'Approve the independent consumer step');
-  const base = git('rev-parse', 'HEAD').trim();
+  const base = commitFixture(app, ['package.json', 'consumer.mts', 'contract.ts', '.owenflow-policy.json', stepPath]);
   const valid = initial.replace('inputs.original.text', 'inputs.original.text.trim()');
   writeFileSync(join(app, stepPath), valid);
   const policy = join(tools, 'node_modules', '.bin', 'owenflow-policy');
@@ -149,6 +153,34 @@ console.log(JSON.stringify({ text, status: result.trace[1]?.status, selected: pl
   const tsc = join(tools, 'node_modules/typescript/bin/tsc');
   run(tsc, ['--module', 'NodeNext', '--target', 'ES2023', '--strict', '--outDir', 'dist', 'consumer.mts'], app, 'inherit');
   run(join(app, 'dist/consumer.mjs'), [], app, 'inherit');
+
+  const createOrder = join(scratch, 'create-order');
+  cpSync(join(root, 'examples/create-order'), createOrder, { recursive: true });
+  writeFileSync(join(createOrder, 'package.json'), JSON.stringify({ name: 'create-order-check', private: true, type: 'module' }));
+  run(npm, [
+    'install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock',
+    tarball, `hono@${pkg.devDependencies.hono}`, `@types/node@${pkg.devDependencies['@types/node']}`,
+  ], createOrder);
+  const orderSteps = ['steps/quote-order.ts', 'steps/check-stock.ts', 'steps/create-receipt.ts'];
+  const orderInventory = JSON.parse(readFileSync(join(createOrder, '.owenflow-policy.json'), 'utf8'));
+  assert.deepEqual(orderInventory.steps, orderSteps.map((path) => ({ path, contract: 'contract.ts' })));
+  const orderBase = commitFixture(createOrder, [
+    '.owenflow-policy.json', 'package.json', 'README.md', 'order.test.mjs', 'cli.ts', 'http.ts',
+    'contract.ts', 'workflow.ts', ...orderSteps,
+  ]);
+  for (const step of orderSteps) {
+    const path = join(createOrder, step);
+    const contents = readFileSync(path, 'utf8');
+    writeFileSync(path, `// Candidate step edit\n${contents}`);
+    run(policy, [createOrder, orderBase, step], tools, 'inherit');
+    writeFileSync(path, contents);
+  }
+  run(tsc, [
+    '--module', 'NodeNext', '--target', 'ES2023', '--strict', '--types', 'node',
+    '--rewriteRelativeImportExtensions', '--outDir', 'dist', 'cli.ts', 'http.ts',
+  ], createOrder, 'inherit');
+  run('--test', ['order.test.mjs'], createOrder, 'inherit');
+
   console.log(`Verified ${packed.name}@${packed.version} in an isolated project (${packed.entryCount} files, ${packed.size} packed bytes).`);
   console.log(`SHA-256 ${createHash('sha256').update(readFileSync(tarball)).digest('hex')}  ${packed.filename}`);
 } finally {
